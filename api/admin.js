@@ -11,6 +11,39 @@ async function sbDelete(url, key, path) {
   });
 }
 
+// الإعدادات العامة: معرّف حساب الواتساب الأعمال والتوكن الدائم (تُحفظ مرة واحدة)
+async function getGlobalSettings(url, key) {
+  const r = await fetch(
+    `${url}/rest/v1/app_settings?key=in.(wa_waba_id,wa_token)&select=key,value`,
+    { headers: sbHeaders(key) }
+  );
+  const rows = await r.json().catch(() => []);
+  const out = { waba_id: '', token: '' };
+  if (Array.isArray(rows)) {
+    for (const row of rows) {
+      if (row.key === 'wa_waba_id') out.waba_id = row.value || '';
+      if (row.key === 'wa_token') out.token = row.value || '';
+    }
+  }
+  return out;
+}
+
+async function saveGlobalSettings(url, key, wabaId, token) {
+  const now = new Date().toISOString();
+  const r = await fetch(`${url}/rest/v1/app_settings?on_conflict=key`, {
+    method: 'POST',
+    headers: { ...sbHeaders(key), Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify([
+      { key: 'wa_waba_id', value: wabaId, updated_at: now },
+      { key: 'wa_token', value: token, updated_at: now },
+    ]),
+  });
+  if (!r.ok) {
+    const text = await r.text();
+    throw new Error('فشل حفظ الإعدادات العامة: ' + text.slice(0, 200));
+  }
+}
+
 async function deleteStoreData(url, key, storeId) {
   await fetch(`${url}/rest/v1/wa_sessions?active_store_id=eq.${storeId}`, {
     method: 'PATCH',
@@ -57,6 +90,10 @@ function toInt(v, max) {
   const n = Math.floor(Number(v));
   if (!Number.isFinite(n) || n < 0 || n > max) return null;
   return n;
+}
+
+function isValidWabaId(v) {
+  return /^\d{5,25}$/.test(String(v || '').trim());
 }
 
 async function verifyWhatsAppNumber(phoneNumberId, token) {
@@ -122,11 +159,29 @@ export default async function handler(req, res) {
       );
       const data = await r.json();
       if (!r.ok) return res.status(500).json({ error: 'Load failed', details: data });
-      return res.status(200).json({ items: data });
+
+      const g = await getGlobalSettings(url, key);
+      return res.status(200).json({
+        items: data,
+        global: { waba_id: g.waba_id, token_set: Boolean(g.token) },
+      });
     }
 
     if (req.method === 'POST') {
       const action = String(body.action || '');
+
+      if (action === 'save_global') {
+        const wabaId = String(body.waba_id || '').trim();
+        const token = String(body.token || '').trim();
+        if (!isValidWabaId(wabaId)) {
+          return res.status(400).json({ error: 'معرّف حساب واتساب الأعمال (WABA ID) غير صالح' });
+        }
+        if (token.length < 20) {
+          return res.status(400).json({ error: 'التوكن قصير جداً' });
+        }
+        await saveGlobalSettings(url, key, wabaId, token);
+        return res.status(200).json({ ok: true });
+      }
 
       if (action === 'revoke_code') {
         const cid = String(body.code_id || '');
@@ -158,19 +213,22 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true });
       }
 
+      // ربط رقم التاجر: يكفي Phone Number ID، والباقي من الإعدادات العامة
       if (action === 'wa_connect') {
         const phoneNumberId = String(body.phone_number_id || '').trim();
-        const wabaId = String(body.waba_id || '').trim();
-        const token = String(body.token || '').trim();
-
         if (!/^\d{5,25}$/.test(phoneNumberId)) {
           return res.status(400).json({ error: 'معرّف الرقم (Phone Number ID) غير صالح' });
         }
-        if (!/^\d{5,25}$/.test(wabaId)) {
-          return res.status(400).json({ error: 'معرّف حساب واتساب للأعمال (WABA ID) غير صالح' });
+
+        const g = await getGlobalSettings(url, key);
+        const wabaId = String(body.waba_id || '').trim() || g.waba_id;
+        const token = String(body.token || '').trim() || g.token;
+
+        if (!isValidWabaId(wabaId)) {
+          return res.status(400).json({ error: 'الإعدادات العامة غير محفوظة (WABA ID). احفظها أولاً من أعلى الصفحة' });
         }
         if (token.length < 20) {
-          return res.status(400).json({ error: 'التوكن قصير جداً' });
+          return res.status(400).json({ error: 'الإعدادات العامة غير محفوظة (التوكن). احفظها أولاً من أعلى الصفحة' });
         }
 
         const saveRes = await fetch(`${url}/rest/v1/stores?id=eq.${id}`, {
