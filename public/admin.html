@@ -87,6 +87,17 @@ input[type=password],input[type=text],input[type=number],select{width:100%;paddi
       </div>
     </div>
 
+    <div class="card">
+      <div class="row">
+        <h2>الإعدادات العامة للواتساب</h2>
+        <span id="global-status" class="sub"></span>
+      </div>
+      <div class="sub" style="margin:6px 0">تُحفظ مرة واحدة، ويستخدمها كل تاجر جديد تلقائياً</div>
+      <input type="text" id="g-waba" placeholder="WABA ID (معرّف حساب واتساب الأعمال المؤهل)" style="margin-bottom:6px">
+      <input type="password" id="g-token" placeholder="التوكن الدائم (من مستخدم النظام)" style="margin-bottom:6px">
+      <button class="btn green" id="btn-save-global">حفظ الإعدادات العامة</button>
+    </div>
+
     <div class="stats">
       <div class="stat"><div class="k">إجمالي التجار</div><div class="v" id="s-total">0</div></div>
       <div class="stat"><div class="k">الفعّالون</div><div class="v" id="s-active">0</div></div>
@@ -125,6 +136,7 @@ input[type=password],input[type=text],input[type=number],select{width:100%;paddi
 <script>
 let password = sessionStorage.getItem('admin_pass') || '';
 let stores = [];
+let globalSettings = { waba_id: '', token_set: false };
 const openStores = new Set();
 const selected = new Set();
 const $ = id => document.getElementById(id);
@@ -158,6 +170,18 @@ function fmtDate(iso) {
 
 function hasPrivateNumber(s) {
   return Boolean(s.wa_phone_number_id);
+}
+
+function hasGlobalSettings() {
+  return Boolean(globalSettings.waba_id && globalSettings.token_set);
+}
+
+function renderGlobal() {
+  const st = $('global-status');
+  const ok = hasGlobalSettings();
+  st.textContent = ok ? ('محفوظة ✅ WABA: ' + globalSettings.waba_id) : 'غير محفوظة ⚠️';
+  st.className = ok ? 'ok' : 'err';
+  if (globalSettings.waba_id) $('g-waba').value = globalSettings.waba_id;
 }
 
 function renderStats() {
@@ -399,30 +423,37 @@ function buildModeBox(s) {
         detail.appendChild(ok);
       }
 
-      const hint = document.createElement('div');
-      hint.className = 'hint';
-      hint.textContent = hasPrivateNumber(s)
-        ? 'لتغيير الرقم أدخل القيم الجديدة ثم اضغط ربط.'
-        : 'أدخل معرّف الرقم (Phone Number ID) ومعرّف حساب واتساب للأعمال (WABA ID) والتوكن الدائم، ثم اضغط ربط وفحص.';
-
       const pid = document.createElement('input');
       pid.type = 'text';
       pid.placeholder = 'Phone Number ID (معرّف الرقم)';
       pid.style.marginBottom = '6px';
 
-      const waba = document.createElement('input');
-      waba.type = 'text';
-      waba.placeholder = 'WABA ID (معرّف حساب واتساب للأعمال)';
-      waba.style.marginBottom = '6px';
+      if (hasGlobalSettings()) {
+        const hint = document.createElement('div');
+        hint.className = 'hint';
+        hint.textContent = hasPrivateNumber(s)
+          ? 'لتغيير الرقم أدخل Phone Number ID الجديد ثم اضغط ربط.'
+          : 'الإعدادات العامة محفوظة. أدخل Phone Number ID للرقم فقط ثم اضغط ربط وفحص.';
+        const connectBtn = mkBtn('ربط وفحص', 'green', b => connectNumber(s, pid, null, null, b));
+        detail.append(hint, pid, connectBtn);
+      } else {
+        const hint = document.createElement('div');
+        hint.className = 'hint';
+        hint.textContent = 'احفظ الإعدادات العامة أعلى الصفحة أولاً، أو أدخل المعرّفات والتوكن يدوياً هنا.';
 
-      const tok = document.createElement('input');
-      tok.type = 'password';
-      tok.placeholder = 'التوكن الدائم (Access Token)';
-      tok.style.marginBottom = '6px';
+        const waba = document.createElement('input');
+        waba.type = 'text';
+        waba.placeholder = 'WABA ID (معرّف حساب واتساب للأعمال)';
+        waba.style.marginBottom = '6px';
 
-      const connectBtn = mkBtn('ربط وفحص', 'green', b => connectNumber(s, pid, waba, tok, b));
+        const tok = document.createElement('input');
+        tok.type = 'password';
+        tok.placeholder = 'التوكن الدائم (Access Token)';
+        tok.style.marginBottom = '6px';
 
-      detail.append(hint, pid, waba, tok, connectBtn);
+        const connectBtn = mkBtn('ربط وفحص', 'green', b => connectNumber(s, pid, waba, tok, b));
+        detail.append(hint, pid, waba, tok, connectBtn);
+      }
     } else {
       const hint = document.createElement('div');
       hint.className = 'hint';
@@ -444,25 +475,20 @@ function buildModeBox(s) {
 
 async function connectNumber(s, pidInput, wabaInput, tokInput, btn) {
   const pid = pidInput.value.trim();
-  const wabaId = wabaInput.value.trim();
-  const token = tokInput.value.trim();
   if (!pid) return show('✗ أدخل معرّف الرقم (Phone Number ID)', 'err');
-  if (!wabaId) return show('✗ أدخل معرّف حساب واتساب للأعمال (WABA ID)', 'err');
-  if (!token) return show('✗ أدخل التوكن', 'err');
-  if (!confirm('حفظ الربط للمتجر ' + s.name + '؟ سيُحفظ التوكن أولاً ثم يُفحص.')) return;
+
+  const body = { id: s.id, action: 'wa_connect', phone_number_id: pid };
+  if (wabaInput && wabaInput.value.trim()) body.waba_id = wabaInput.value.trim();
+  if (tokInput && tokInput.value.trim()) body.token = tokInput.value.trim();
+
+  if (!confirm('ربط الرقم بالمتجر ' + s.name + '؟ سيُحفظ ثم يُفحص.')) return;
 
   btn.disabled = true;
   btn.textContent = '… جاري الحفظ والفحص';
   try {
-    const data = await api('POST', {
-      id: s.id,
-      action: 'wa_connect',
-      phone_number_id: pid,
-      waba_id: wabaId,
-      token,
-    });
-    tokInput.value = '';
-    const lines = ['✓ تم حفظ التوكن والمعرّفات للمتجر ' + s.name];
+    const data = await api('POST', body);
+    if (tokInput) tokInput.value = '';
+    const lines = ['✓ تم حفظ الرقم للمتجر ' + s.name];
     lines.push(data.verified
       ? '✓ التحقق من الرقم نجح: ' + (data.display || '')
       : '✗ التحقق من الرقم فشل: ' + (data.verify_error || ''));
@@ -472,11 +498,10 @@ async function connectNumber(s, pidInput, wabaInput, tokInput, btn) {
     show(lines.join('\n'), data.verified && data.subscribed ? 'ok' : 'err');
     await load();
   } catch (e) {
-    show('✗ فشل الحفظ: ' + e.message, 'err');
+    show('✗ فشل الربط: ' + e.message, 'err');
   } finally {
     btn.disabled = false;
     btn.textContent = 'ربط وفحص';
-  
   }
 }
 
@@ -551,6 +576,27 @@ $('btn-codes').addEventListener('click', async () => {
   }
   box.classList.remove('hidden');
   await renderCodes();
+});
+
+$('btn-save-global').addEventListener('click', async () => {
+  const waba = $('g-waba').value.trim();
+  const token = $('g-token').value.trim();
+  if (!waba) return show('✗ أدخل WABA ID', 'err');
+  if (!token) return show('✗ أدخل التوكن الدائم', 'err');
+  if (!confirm('حفظ الإعدادات العامة للواتساب؟ ستُستخدم لكل التجار الجدد.')) return;
+
+  const b = $('btn-save-global');
+  b.disabled = true;
+  try {
+    await api('POST', { action: 'save_global', waba_id: waba, token });
+    $('g-token').value = '';
+    show('✓ تم حفظ الإعدادات العامة', 'ok');
+    await load();
+  } catch (e) {
+    show('✗ فشل الحفظ: ' + e.message, 'err');
+  } finally {
+    b.disabled = false;
+  }
 });
 
 $('btn-select-all').addEventListener('click', () => {
@@ -704,10 +750,12 @@ async function load() {
   try {
     const data = await api('GET');
     stores = Array.isArray(data.items) ? data.items : [];
+    if (data.global) globalSettings = data.global;
     const existing = new Set(stores.map(s => s.id));
     for (const id of [...selected]) {
       if (!existing.has(id)) selected.delete(id);
     }
+    renderGlobal();
     renderStats();
     renderNumbers();
     updateBulkBtn();
