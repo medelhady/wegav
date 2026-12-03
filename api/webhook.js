@@ -68,6 +68,7 @@ const SUB_OFF_CMD = normalize('إيقاف الإشعارات');
 const SUB_ON_CMD = normalize('تشغيل الإشعارات');
 const HELP_CMD = normalize('مساعدة');
 const HELP_MORE_ID = 'help_more';
+const MENU_MORE_ID = 'menu_more';
 const NOTIFY_RE = /^اشعار (\d+)$/;
 
 const MSG = {
@@ -156,24 +157,33 @@ const MSG = {
   privateSet: (n, topic) => '🔒 تم جعل الرد رقم ' + n + ' خاصاً بموضوع: *' + topic + '*',
   publicSet: (n) => '🔓 تم جعل الرد رقم ' + n + ' *عاماً*',
   privateUsage: '✏️ اكتب: *خاص 2 دورة1*\n(رقم الرد ثم اسم الموضوع)',
-  menu: (store, used, quota) =>
-    '📋 *قائمة التاجر*\n' +
-    '━━━━━━━━━━━━\n' +
-    '🎉 *ترحيب* ← الرسالة التي يستقبلها الزبون عند دخول متجرك\n' +
+  menuPart1: (store, used, quota) =>
+    '╭━━━━━━━━━━━━━━━━━━╮\n' +
+    '      🏪 *' + store.name + '*\n' +
+    '╰━━━━━━━━━━━━━━━━━━╯\n\n' +
+    '🔑 كود متجرك: *' + store.merchant_code + '*\n' +
+    '📊 الردود المستخدمة: *' + used + '* من *' + quota + '*\n\n' +
+    '┈┈┈┈ 💬 *الردود* ┈┈┈┈\n' +
     '➕ *إضافة* ← رد جديد\n' +
     '✏️ *تعديل* ← تعديل رد موجود\n' +
-    '🗑 *حذف 2* ← حذف الرد رقم 2\n' +
-    '🔒 *خاص 2 دورة1* ← جعل الرد رقم 2 خاصاً بموضوع\n' +
-    '🔓 *عام 2* ← جعل الرد رقم 2 عاماً\n' +
-    '🔑 *كود دورة1* ← كود شخصي لطالب في موضوع\n' +
-    '🌐 *كود عام* ← كود عام للمتجر كله\n' +
-    '📢 *إشعار 2* ← إرسال الرد رقم 2 لجميع المشتركين\n' +
-    '🔗 *رابط* ← رابط مشاركة لزبائنك\n' +
-    '📊 *حصتي* ← الردود المستخدمة والمتبقية\n' +
-    '❌ *إلغاء* ← الخروج من أي خطوة\n' +
-    '━━━━━━━━━━━━\n' +
-    '🔑 كودك: *' + store.merchant_code + '*\n' +
-    '📊 استخدمت ' + used + ' من ' + quota + ' رد',
+    '🗑 *حذف 2* ← حذف الرد رقم 2\n\n' +
+    '┈┈┈┈ 👋 *الترحيب* ┈┈┈┈\n' +
+    '🎉 *ترحيب* ← رسالة أول دخول للزبون\n\n' +
+    '👇 اضغط *المزيد* لرؤية باقي الأوامر',
+  menuPart2:
+    '┈┈┈┈ 🔐 *المحتوى الخاص* ┈┈┈┈\n' +
+    '🔒 *خاص 2 دورة1* ← جعل الرد خاصاً بموضوع\n' +
+    '🔓 *عام 2* ← إعادة الرد إلى العام\n' +
+    '🔑 *كود دورة1* ← كود شخصي لطالب\n' +
+    '🌐 *كود عام* ← كود عام للمتجر كله\n\n' +
+    '┈┈┈┈ 📢 *المشاركة* ┈┈┈┈\n' +
+    '📣 *إشعار 2* ← إرسال الرد لكل المشتركين\n' +
+    '🔗 *رابط* ← رابط مشاركة لزبائنك\n\n' +
+    '┈┈┈┈ ⚙️ *أخرى* ┈┈┈┈\n' +
+    '📋 *قائمة* ← عرض هذه القائمة\n' +
+    '📊 *حصتي* ← تفاصيل الاستخدام\n' +
+    '❌ *إلغاء* ← الخروج من أي خطوة\n\n' +
+    '💡 للمساعدة اكتب *مساعدة*',
   quota: (used, quota) =>
     '📊 *حصتك*\n\n' +
     'استخدمت: *' + used + '* رد\n' +
@@ -828,7 +838,7 @@ async function sendRaw(cfg, phoneNumberId, to, body) {
   if (!r.ok) console.error('send failed', r.status, (await r.text()).slice(0, 200));
 }
 
-async function sendHelpButton(cfg, phoneNumberId, to, body) {
+async function sendButtonMessage(cfg, phoneNumberId, to, body, buttonId) {
   const r = await fetch(`${GRAPH}/${phoneNumberId}/messages`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
@@ -840,15 +850,23 @@ async function sendHelpButton(cfg, phoneNumberId, to, body) {
         type: 'button',
         body: { text: body },
         action: {
-          buttons: [{ type: 'reply', reply: { id: HELP_MORE_ID, title: 'المزيد' } }],
+          buttons: [{ type: 'reply', reply: { id: buttonId, title: 'المزيد' } }],
         },
       },
     }),
   });
   if (!r.ok) {
-    console.error('help button failed', r.status, (await r.text()).slice(0, 200));
+    console.error('button message failed', r.status, (await r.text()).slice(0, 200));
     return sendRaw(cfg, phoneNumberId, to, body);
   }
+}
+
+async function sendHelpButton(cfg, phoneNumberId, to, body) {
+  return sendButtonMessage(cfg, phoneNumberId, to, body, HELP_MORE_ID);
+}
+
+async function sendMenuButton(cfg, phoneNumberId, to, body) {
+  return sendButtonMessage(cfg, phoneNumberId, to, body, MENU_MORE_ID);
 }
 
 async function sendText(cfg, phoneNumberId, to, body) {
@@ -1060,9 +1078,15 @@ function normalizeIncoming(msg) {
 }
 
 async function handleMerchant(cfg, phoneNumberId, from, store, msg, session) {
-  // الضغط على زر "المزيد" يرسل الجزء الثاني من الدليل
-  if (msg.type === 'interactive' && msg.interactive?.button_reply?.id === HELP_MORE_ID) {
-    return sendText(cfg, phoneNumberId, from, MSG.helpPart2);
+  // أزرار "المزيد" للدليل والقائمة
+  if (msg.type === 'interactive') {
+    const btnId = msg.interactive?.button_reply?.id;
+    if (btnId === HELP_MORE_ID) {
+      return sendText(cfg, phoneNumberId, from, MSG.helpPart2);
+    }
+    if (btnId === MENU_MORE_ID) {
+      return sendText(cfg, phoneNumberId, from, MSG.menuPart2);
+    }
   }
 
   if (IGNORED_TYPES.includes(msg.type)) return;
@@ -1087,8 +1111,8 @@ async function handleMerchant(cfg, phoneNumberId, from, store, msg, session) {
 
   if (cmd === MENU_CMD) {
     await resetSession(cfg, from);
-    return sendText(cfg, phoneNumberId, from,
-      MSG.menu(store, store.replies_used || 0, store.replies_quota || 0));
+    return sendMenuButton(cfg, phoneNumberId, from,
+      MSG.menuPart1(store, store.replies_used || 0, store.replies_quota || 0));
   }
 
   if (cmd === LINK_CMD) {
