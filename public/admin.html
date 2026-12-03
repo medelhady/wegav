@@ -23,6 +23,9 @@ input[type=password],input[type=text],input[type=number],select{width:100%;paddi
 .b-active{background:#e6f4ea;color:#188038}
 .b-paused{background:#fef7e0;color:#b06000}
 .b-suspended{background:#fce8e6;color:#d93025}
+.type-badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:700;margin-inline-start:4px}
+.t-general{background:#eef2f7;color:#445}
+.t-education{background:#e8f0fe;color:#1a73e8}
 .stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .stat{flex:1;min-width:120px;background:#fff;border-radius:10px;padding:12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
 .stat .k{font-size:12px;color:#777}
@@ -102,7 +105,7 @@ input[type=password],input[type=text],input[type=number],select{width:100%;paddi
       <div class="stat"><div class="k">إجمالي التجار</div><div class="v" id="s-total">0</div></div>
       <div class="stat"><div class="k">الفعّالون</div><div class="v" id="s-active">0</div></div>
       <div class="stat"><div class="k">على رقم خاص</div><div class="v" id="s-private-num">0</div></div>
-      <div class="stat"><div class="k">الموقوفون</div><div class="v" id="s-susp">0</div></div>
+      <div class="stat"><div class="k">تعليمية</div><div class="v" id="s-edu">0</div></div>
     </div>
 
     <div class="card">
@@ -141,6 +144,7 @@ const openStores = new Set();
 const selected = new Set();
 const $ = id => document.getElementById(id);
 const STATUS_LABEL = { active: 'فعّال', paused: 'متوقف مؤقتاً', suspended: 'موقوف' };
+const TYPE_LABEL = { general: 'عام', education: 'تعليم' };
 
 function show(text, cls) {
   const m = $('msg');
@@ -172,6 +176,10 @@ function hasPrivateNumber(s) {
   return Boolean(s.wa_phone_number_id);
 }
 
+function isEducation(s) {
+  return s.store_type === 'education';
+}
+
 function hasGlobalSettings() {
   return Boolean(globalSettings.waba_id && globalSettings.token_set);
 }
@@ -188,7 +196,7 @@ function renderStats() {
   $('s-total').textContent = stores.length;
   $('s-active').textContent = stores.filter(s => s.status === 'active').length;
   $('s-private-num').textContent = stores.filter(hasPrivateNumber).length;
-  $('s-susp').textContent = stores.filter(s => s.status === 'suspended').length;
+  $('s-edu').textContent = stores.filter(isEducation).length;
 }
 
 function updateBulkBtn() {
@@ -250,7 +258,10 @@ function renderNumbers() {
     const badge = document.createElement('span');
     badge.className = 'badge b-' + s.status;
     badge.textContent = STATUS_LABEL[s.status] || s.status;
-    head.append(' ', badge);
+    const tb = document.createElement('span');
+    tb.className = 'type-badge ' + (isEducation(s) ? 't-education' : 't-general');
+    tb.textContent = TYPE_LABEL[s.store_type] || 'عام';
+    head.append(' ', badge, ' ', tb);
 
     const chips = document.createElement('div');
     chips.className = 'nchips';
@@ -314,6 +325,7 @@ function buildDetails(s, container) {
   meta.textContent =
     'الهاتف: ' + (s.phone || '—') + '\n' +
     'نوع الاستقبال: ' + (hasPrivateNumber(s) ? 'رقم خاص' : 'بوت مشترك') + '\n' +
+    'نوع المتجر: ' + (TYPE_LABEL[s.store_type] || 'عام') + '\n' +
     'الخطة: ' + (s.plan === 'paid' ? 'مدفوعة' : 'تجريبية') + ' | ' +
     'الردود: ' + s.replies_used + ' من ' + s.replies_quota + ' | ' +
     'الانتهاء: ' + fmtDate(s.plan_expires_at) + '\n' +
@@ -322,6 +334,7 @@ function buildDetails(s, container) {
     'الإشعارات: ' + used + ' من ' + quota + ' إشعار شهرياً (' + (quota * unit) + ' أوقية)';
   container.appendChild(meta);
 
+  container.appendChild(buildTypeBox(s));
   container.appendChild(buildModeBox(s));
 
   const box2 = document.createElement('div');
@@ -391,6 +404,34 @@ function buildDetails(s, container) {
   actions.appendChild(mkBtn('حذف الحساب بالكامل', 'danger', () => toggleDelete(container, s)));
 
   container.appendChild(actions);
+}
+
+function buildTypeBox(s) {
+  const box = document.createElement('div');
+  box.className = 'mode-box';
+
+  const title = document.createElement('div');
+  title.className = 'hint';
+  title.textContent = 'نوع المتجر';
+
+  const sel = document.createElement('select');
+  const optGeneral = document.createElement('option');
+  optGeneral.value = 'general';
+  optGeneral.textContent = 'عام (ردود فقط، بدون محتوى خاص)';
+  const optEdu = document.createElement('option');
+  optEdu.value = 'education';
+  optEdu.textContent = 'تعليم (محتوى خاص وأكواد للطلاب)';
+  sel.append(optGeneral, optEdu);
+  sel.value = isEducation(s) ? 'education' : 'general';
+
+  const saveBtn = mkBtn('حفظ النوع', 'green', b => {
+    const next = sel.value;
+    if (next === (s.store_type || 'general')) return show('لا يوجد تغيير', 'ok');
+    act(s.id, next === 'education' ? 'store_type_education' : 'store_type_general', {}, b);
+  });
+
+  box.append(title, sel, saveBtn);
+  return box;
 }
 
 function buildModeBox(s) {
