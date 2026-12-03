@@ -60,6 +60,12 @@ function remainingOf(store) {
   return Math.max(0, (store.replies_quota || 0) - (store.replies_used || 0));
 }
 
+function numberLabel(n) {
+  const keycaps = ['0️⃣', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣'];
+  if (n < 10) return keycaps[n];
+  return String(n) + '.';
+}
+
 const ADD_RE = /^ا?ض ?ا?ف ?ه?$/;
 
 const EDIT_CMD = normalize('تعديل');
@@ -88,9 +94,9 @@ const MSG = {
     'وإذا كنت تريد تسجيل متجرك، اكتب *تسجيل*.',
   customerMenu: (keywords) =>
     '✨ *أهلاً بك!* ✨\n\n' +
-    '🛍️ اختر ما تريد بكتابة الكلمة التالية:\n\n' +
-    keywords.map((k) => '🔹 ' + k).join('\n') +
-    '\n\n💬 اكتب الكلمة كما هي وسيصلك الرد فوراً',
+    '🛍️ اختر ما تريد بكتابة *رقمه* أو *كلمته*:\n\n' +
+    keywords.map((k, i) => numberLabel(i + 1) + ' ' + k).join('\n') +
+    '\n\n💬 مثال: اكتب *1* للحصول على الرد الأول',
   customerStoreSet: (name) =>
     '✅ *مرحباً بك في ' + name + '* 🏪\n\n' +
     'اكتب كلمة للحصول على الرد، مثل:\n' +
@@ -657,18 +663,33 @@ async function listStoreReplies(cfg, storeId) {
   return Array.isArray(rows) ? rows : [];
 }
 
+// كلمات القائمة بترتيب ثابت (حسب تاريخ إضافة الرد)، ليتطابق رقم الزبون مع ما رآه
 async function listMenuKeywords(cfg, storeId) {
   const r = await fetch(
-    `${cfg.url}/rest/v1/auto_replies?store_id=eq.${storeId}&is_private=eq.false&select=keywords`,
+    `${cfg.url}/rest/v1/auto_replies?store_id=eq.${storeId}&is_private=eq.false&select=keywords,created_at&order=created_at.asc`,
     { headers: sbHeaders(cfg.key) }
   );
   if (!r.ok) return [];
   const rows = await r.json();
   const seen = new Set();
+  const list = [];
   for (const row of Array.isArray(rows) ? rows : []) {
-    for (const k of row.keywords || []) if (k) seen.add(k);
+    for (const k of row.keywords || []) {
+      if (k && !seen.has(k)) {
+        seen.add(k);
+        list.push(k);
+      }
+    }
   }
-  return [...seen];
+  return list;
+}
+
+// إن كتب الزبون رقماً من القائمة، نحوّله إلى الكلمة المقابلة له
+async function resolveMenuChoice(cfg, storeId, text) {
+  if (!/^\d{1,2}$/.test(text)) return null;
+  const keywords = await listMenuKeywords(cfg, storeId);
+  const index = parseInt(text, 10) - 1;
+  return keywords[index] || null;
 }
 
 async function sendKeywordMenu(cfg, phoneNumberId, to, storeId) {
@@ -1566,7 +1587,10 @@ async function handleCustomer(cfg, phoneNumberId, from, msg, session) {
     const allowed = access ? (access.topic || 'ALL') : null;
 
     if (type === 'text' && text) {
-      const row = await findReplyForText(cfg, store.id, text, allowed);
+      // إن كتب الزبون رقماً من القائمة نحوّله إلى الكلمة المقابلة
+      const choice = await resolveMenuChoice(cfg, store.id, normalize(text));
+      const lookupText = choice || text;
+      const row = await findReplyForText(cfg, store.id, lookupText, allowed);
       if (row) return deliverChargedReply(cfg, phoneNumberId, from, store, row);
     }
 
@@ -1637,7 +1661,10 @@ async function handlePrivateCustomer(pcfg, pid, from, store, msg, session) {
   const allowed = access ? (access.topic || 'ALL') : null;
 
   if (type === 'text' && text) {
-    const row = await findReplyForText(pcfg, store.id, text, allowed);
+    // إن كتب الزبون رقماً من القائمة نحوّله إلى الكلمة المقابلة
+    const choice = await resolveMenuChoice(pcfg, store.id, normalize(text));
+    const lookupText = choice || text;
+    const row = await findReplyForText(pcfg, store.id, lookupText, allowed);
     if (row) return deliverChargedReply(pcfg, pid, from, store, row);
   }
 
