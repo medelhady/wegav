@@ -66,6 +66,8 @@ const LINK_CMD = normalize('رابط');
 const LEAVE_CMD = normalize('تغيير المتجر');
 const SUB_OFF_CMD = normalize('إيقاف الإشعارات');
 const SUB_ON_CMD = normalize('تشغيل الإشعارات');
+const HELP_CMD = normalize('مساعدة');
+const HELP_MORE_ID = 'help_more';
 const NOTIFY_RE = /^اشعار (\d+)$/;
 
 const MSG = {
@@ -261,6 +263,28 @@ const MSG = {
     '⚠️ *تعذر حفظ الملف*\n\nالسبب: ' + reason + '\n\nجرّب ملفاً أصغر، أو أعد الإرسال.',
   doneNeedEditKeyword: '✏️ اختر رقم الرد أولاً.',
   filesStoredInEditKeyword: '✏️ اختر رقم الرد أولاً، ثم أرسل الملفات.',
+  helpPart1:
+    '📘 *دليل استخدام البوت*\n' +
+    '━━━━━━━━━━━━\n' +
+    '📝 *تسجيل* ← تسجيل متجرك وإنشاء كودك\n' +
+    '🎉 *ترحيب* ← رسالة يستقبلها الزبون عند دخول متجرك\n' +
+    '➕ *إضافة* ← إضافة رد جديد\n' +
+    '📋 *قائمة* ← عرض كل ردودك\n' +
+    '━━━━━━━━━━━━\n' +
+    'اضغط *المزيد* لرؤية باقي الأوامر 👇',
+  helpPart2:
+    '📘 *باقي الأوامر*\n' +
+    '━━━━━━━━━━━━\n' +
+    '✏️ *تعديل* ← تعديل رد موجود\n' +
+    '🗑 *حذف رقم الرد* ← مثال: حذف 2\n' +
+    '🔒 *خاص رقم الرد موضوع* ← مثال: خاص 2 دورة1\n' +
+    '🔓 *عام رقم الرد* ← مثال: عام 2\n' +
+    '🔗 *رابط* ← رابط مشاركة لزبائنك\n' +
+    '📊 *حصتي* ← الردود المستخدمة والمتبقية\n' +
+    '❌ *إلغاء* ← الخروج من أي خطوة\n' +
+    '✅ *تم* ← إنهاء الإضافة أو الحفظ\n' +
+    '━━━━━━━━━━━━\n' +
+    '🔑 شارك كود متجرك (3 أرقام) مع زبائنك ليحصلوا على ردودك.',
 };
 
 const BOT_MEDIA = {};
@@ -804,6 +828,29 @@ async function sendRaw(cfg, phoneNumberId, to, body) {
   if (!r.ok) console.error('send failed', r.status, (await r.text()).slice(0, 200));
 }
 
+async function sendHelpButton(cfg, phoneNumberId, to, body) {
+  const r = await fetch(`${GRAPH}/${phoneNumberId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to,
+      type: 'interactive',
+      interactive: {
+        type: 'button',
+        body: { text: body },
+        action: {
+          buttons: [{ type: 'reply', reply: { id: HELP_MORE_ID, title: 'المزيد' } }],
+        },
+      },
+    }),
+  });
+  if (!r.ok) {
+    console.error('help button failed', r.status, (await r.text()).slice(0, 200));
+    return sendRaw(cfg, phoneNumberId, to, body);
+  }
+}
+
 async function sendText(cfg, phoneNumberId, to, body) {
   const key = MSG_KEY_BY_TEXT.get(body);
   const bm = key ? BOT_MEDIA[key] : null;
@@ -1013,6 +1060,11 @@ function normalizeIncoming(msg) {
 }
 
 async function handleMerchant(cfg, phoneNumberId, from, store, msg, session) {
+  // الضغط على زر "المزيد" يرسل الجزء الثاني من الدليل
+  if (msg.type === 'interactive' && msg.interactive?.button_reply?.id === HELP_MORE_ID) {
+    return sendText(cfg, phoneNumberId, from, MSG.helpPart2);
+  }
+
   if (IGNORED_TYPES.includes(msg.type)) return;
 
   msg = normalizeIncoming(msg);
@@ -1047,23 +1099,11 @@ async function handleMerchant(cfg, phoneNumberId, from, store, msg, session) {
     return sendText(cfg, phoneNumberId, from,
       MSG.quota(store.replies_used || 0, store.replies_quota || 0));
   }
-  if (cmd === normalize('مساعدة') || cmd === normalize('مساعده')) {
-    return sendText(cfg, phoneNumberId, from,
-      '📘 دليل استخدام بوت الرد التلقائي\n\n' +
-      'تسجيل: لتسجيل متجرك وإنشاء كود المتجر\n' +
-      'ترحيب: لتعديل رسالة الترحيب لزبائنك\n' +
-      'إضافة: لإضافة رد جديد (كلمة ورد)\n' +
-      'قائمة: لعرض كل ردودك\n' +
-      'تعديل N: لتعديل الرد رقم N\n' +
-      'حذف N: لحذف الرد رقم N\n' +
-      'خاص / عام N: لإظهار الرد أو إخفائه\n' +
-      'رابط: للحصول على رابط متجرك\n' +
-      'حصتي: لمعرفة عدد الردود المتبقية\n' +
-      'إلغاء: للخروج من أي خطوة\n' +
-      'تم: لإنهاء الإضافة\n\n' +
-      'شارك كود متجرك (3 أرقام) مع زبائنك ليحصلوا على ردودك.');
+
+  if (cmd === HELP_CMD) {
+    return sendHelpButton(cfg, phoneNumberId, from, MSG.helpPart1);
   }
-  
+
   const nm = cmd.match(NOTIFY_RE);
   if (nm) {
     if (!store.notify_quota) {
@@ -1626,8 +1666,8 @@ async function handleMessage(cfg, phoneNumberId, msg) {
     if (session.state === 'await_store_name') {
       return handleRegistration(bcfg, phoneNumberId, from, msg);
     }
-    
-        // إن كان المرسل تاجراً مسجلاً، نعامله كتاجر حتى على الرقم المركزي
+
+    // إن كان المرسل تاجراً مسجلاً، نعامله كتاجر حتى على الرقم المركزي
     const merchantStore = await getStoreByPhone(bcfg, from);
     if (merchantStore) {
       return handleMerchant(bcfg, phoneNumberId, from, merchantStore, msg, session);
@@ -1644,7 +1684,6 @@ async function handleMessage(cfg, phoneNumberId, msg) {
       : cfg;
     return handleMerchant(mcfg, phoneNumberId, from, store, msg, session);
   }
-  
 
   const privateStore = await getStoreByWaNumber(cfg, phoneNumberId);
   if (privateStore && privateStore.wa_token) {
