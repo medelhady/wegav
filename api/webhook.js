@@ -56,6 +56,10 @@ function isEducationStore(store) {
   return Boolean(store) && store.store_type === 'education';
 }
 
+function remainingOf(store) {
+  return Math.max(0, (store.replies_quota || 0) - (store.replies_used || 0));
+}
+
 const ADD_RE = /^ا?ض ?ا?ف ?ه?$/;
 
 const EDIT_CMD = normalize('تعديل');
@@ -63,6 +67,7 @@ const CANCEL_CMD = normalize('إلغاء');
 const DONE_CMD = normalize('تم');
 const REGISTER_CMD = normalize('تسجيل');
 const MENU_CMD = normalize('قائمة');
+const BALANCE_CMD = normalize('رصيدي');
 const QUOTA_CMD = normalize('حصتي');
 const WELCOME_CMD = normalize('ترحيب');
 const WELCOME_DEL_CMD = normalize('حذف الترحيب');
@@ -96,6 +101,9 @@ const MSG = {
   customerUnknown:
     '🤔 *لم أفهم طلبك*\n\n' +
     'اكتب كلمة من كلمات المتجر، أو اكتب *تغيير المتجر* لإدخال كود آخر.',
+  customerOutOfBalance:
+    '⚠️ *عذراً، هذا المتجر وصل إلى حد الردود لهذا الشهر*\n\n' +
+    'حاول لاحقاً، أو تواصل مع صاحب المتجر.',
   codeInvalid: '❌ *الكود غير صحيح أو المتجر غير متاح*\n\nتأكد من الكود وأعد المحاولة.',
   accessGranted: (name, label, exp) =>
     '🔓 *تم فتح محتوى خاص*\n\n' +
@@ -133,7 +141,7 @@ const MSG = {
     '🎉 *مبروك! تم تسجيل متجرك*\n\n' +
     '🏪 المتجر: *' + store.name + '*\n' +
     '🔑 كودك: *' + store.merchant_code + '*\n' +
-    '🎁 تجربتك المجانية: *' + TRIAL_REPLIES + ' رداً*\n\n' +
+    '🎁 رصيدك المجاني: *' + TRIAL_REPLIES + ' رداً*\n\n' +
     '📌 *ابدأ الآن:*\n' +
     '1️⃣ اكتب *ترحيب* لتحديد الرسالة التي يستقبلها الزبون عند دخول متجرك\n' +
     '2️⃣ اكتب *إضافة* لإضافة رد\n' +
@@ -162,12 +170,12 @@ const MSG = {
   privateSet: (n, topic) => '🔒 تم جعل الرد رقم ' + n + ' خاصاً بموضوع: *' + topic + '*',
   publicSet: (n) => '🔓 تم جعل الرد رقم ' + n + ' *عاماً*',
   privateUsage: '✏️ اكتب: *خاص 2 دورة1*\n(رقم الرد ثم اسم الموضوع)',
-  menuPart1: (store, used, quota) =>
+  menuPart1: (store, remaining, quota) =>
     '╭━━━━━━━━━━━━━━━━━━╮\n' +
     '      🏪 *' + store.name + '*\n' +
     '╰━━━━━━━━━━━━━━━━━━╯\n\n' +
     '🔑 كود متجرك: *' + store.merchant_code + '*\n' +
-    '📊 الردود المستخدمة: *' + used + '* من *' + quota + '*\n\n' +
+    '💰 رصيدك: *' + remaining + '* رد من *' + quota + '*\n\n' +
     '┈┈┈┈ 💬 *الردود* ┈┈┈┈\n' +
     '➕ *إضافة* ← رد جديد\n' +
     '✏️ *تعديل* ← تعديل رد موجود\n' +
@@ -186,7 +194,7 @@ const MSG = {
     '🔗 *رابط* ← رابط مشاركة لزبائنك\n\n' +
     '┈┈┈┈ ⚙️ *أخرى* ┈┈┈┈\n' +
     '📋 *قائمة* ← عرض هذه القائمة\n' +
-    '📊 *حصتي* ← تفاصيل الاستخدام\n' +
+    '💰 *رصيدي* ← الردود المتبقية\n' +
     '❌ *إلغاء* ← الخروج من أي خطوة\n\n' +
     '💡 للمساعدة اكتب *مساعدة*',
   menuPart2General:
@@ -195,14 +203,14 @@ const MSG = {
     '🔗 *رابط* ← رابط مشاركة لزبائنك\n\n' +
     '┈┈┈┈ ⚙️ *أخرى* ┈┈┈┈\n' +
     '📋 *قائمة* ← عرض هذه القائمة\n' +
-    '📊 *حصتي* ← تفاصيل الاستخدام\n' +
+    '💰 *رصيدي* ← الردود المتبقية\n' +
     '❌ *إلغاء* ← الخروج من أي خطوة\n\n' +
     '💡 للمساعدة اكتب *مساعدة*',
-  quota: (used, quota) =>
-    '📊 *حصتك*\n\n' +
-    'استخدمت: *' + used + '* رد\n' +
-    'المتبقي: *' + Math.max(0, quota - used) + '* رد\n' +
-    'الإجمالي: *' + quota + '* رد',
+  balance: (remaining, quota, used) =>
+    '💰 *رصيدك*\n\n' +
+    'المتبقي: *' + remaining + '* رد\n' +
+    'الإجمالي: *' + quota + '* رد\n' +
+    'استخدمت: *' + used + '* رد',
   welcomeAsk:
     '🎉 *رسالة الترحيب*\n\n' +
     'أرسل الآن كل ما تريد أن يستقبله الزبون عند دخول متجرك:\n' +
@@ -309,7 +317,7 @@ const MSG = {
     '🔒 *خاص رقم الرد موضوع* ← مثال: خاص 2 دورة1\n' +
     '🔓 *عام رقم الرد* ← مثال: عام 2\n' +
     '🔗 *رابط* ← رابط مشاركة لزبائنك\n' +
-    '📊 *حصتي* ← الردود المستخدمة والمتبقية\n' +
+    '💰 *رصيدي* ← الردود المتبقية\n' +
     '❌ *إلغاء* ← الخروج من أي خطوة\n' +
     '✅ *تم* ← إنهاء الإضافة أو الحفظ\n' +
     '━━━━━━━━━━━━\n' +
@@ -320,7 +328,7 @@ const MSG = {
     '✏️ *تعديل* ← تعديل رد موجود\n' +
     '🗑 *حذف رقم الرد* ← مثال: حذف 2\n' +
     '🔗 *رابط* ← رابط مشاركة لزبائنك\n' +
-    '📊 *حصتي* ← الردود المستخدمة والمتبقية\n' +
+    '💰 *رصيدي* ← الردود المتبقية\n' +
     '❌ *إلغاء* ← الخروج من أي خطوة\n' +
     '✅ *تم* ← إنهاء الإضافة أو الحفظ\n' +
     '━━━━━━━━━━━━\n' +
@@ -1027,6 +1035,15 @@ async function sendReply(cfg, phoneNumberId, to, row) {
   return sendMediaReply(cfg, phoneNumberId, to, mf.kind, mf);
 }
 
+// يخصم رداً واحداً من رصيد المتجر ثم يرسل الرد، وإن نفد الرصيد يرسل رسالة توضيح فقط
+async function deliverChargedReply(cfg, phoneNumberId, from, store, row) {
+  if (remainingOf(store) <= 0) {
+    return sendText(cfg, phoneNumberId, from, MSG.customerOutOfBalance);
+  }
+  await patchStore(cfg, store.id, { replies_used: (store.replies_used || 0) + 1 });
+  return sendReply(cfg, phoneNumberId, from, row);
+}
+
 async function storeIncomingMedia(cfg, store, msg, type) {
   const obj = msg[type] || {};
   if (!obj.id) throw new Error('الرسالة لا تحمل معرّف الملف');
@@ -1145,16 +1162,16 @@ async function handleMerchant(cfg, phoneNumberId, from, store, msg, session) {
   if (cmd === MENU_CMD) {
     await resetSession(cfg, from);
     return sendMenuButton(cfg, phoneNumberId, from,
-      MSG.menuPart1(store, store.replies_used || 0, store.replies_quota || 0));
+      MSG.menuPart1(store, remainingOf(store), store.replies_quota || 0));
   }
 
   if (cmd === LINK_CMD) {
     return sendText(cfg, phoneNumberId, from, MSG.merchantLink(store));
   }
 
-  if (cmd === QUOTA_CMD) {
+  if (cmd === BALANCE_CMD || cmd === QUOTA_CMD) {
     return sendText(cfg, phoneNumberId, from,
-      MSG.quota(store.replies_used || 0, store.replies_quota || 0));
+      MSG.balance(remainingOf(store), store.replies_quota || 0, store.replies_used || 0));
   }
 
   if (cmd === HELP_CMD) {
@@ -1550,7 +1567,7 @@ async function handleCustomer(cfg, phoneNumberId, from, msg, session) {
 
     if (type === 'text' && text) {
       const row = await findReplyForText(cfg, store.id, text, allowed);
-      if (row) return sendReply(cfg, phoneNumberId, from, row);
+      if (row) return deliverChargedReply(cfg, phoneNumberId, from, store, row);
     }
 
     if (isNew) return sendText(cfg, phoneNumberId, from, MSG.customerWelcome);
@@ -1621,7 +1638,7 @@ async function handlePrivateCustomer(pcfg, pid, from, store, msg, session) {
 
   if (type === 'text' && text) {
     const row = await findReplyForText(pcfg, store.id, text, allowed);
-    if (row) return sendReply(pcfg, pid, from, row);
+    if (row) return deliverChargedReply(pcfg, pid, from, store, row);
   }
 
   return sendKeywordMenu(pcfg, pid, from, store.id);
