@@ -1610,6 +1610,11 @@ async function handleMessage(cfg, phoneNumberId, msg) {
     if (session.state === 'await_store_name') {
       return handleRegistration(bcfg, phoneNumberId, from, msg);
     }
+        // إن كان المرسل تاجراً مسجلاً، نعامله كتاجر حتى على الرقم المركزي
+    const merchantStore = await getStoreByPhone(bcfg, from);
+    if (merchantStore) {
+      return handleMerchant(bcfg, phoneNumberId, from, merchantStore, msg, session);
+    }
 
     return handleCustomer(bcfg, phoneNumberId, from, msg, session);
   }
