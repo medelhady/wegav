@@ -11,7 +11,6 @@ async function sbDelete(url, key, path) {
   });
 }
 
-// الإعدادات العامة: معرّف حساب الواتساب الأعمال والتوكن الدائم (تُحفظ مرة واحدة)
 async function getGlobalSettings(url, key) {
   const r = await fetch(
     `${url}/rest/v1/app_settings?key=in.(wa_waba_id,wa_token)&select=key,value`,
@@ -154,7 +153,7 @@ export default async function handler(req, res) {
       }
 
       const r = await fetch(
-        `${url}/rest/v1/stores?select=id,name,phone,merchant_code,status,plan,replies_quota,replies_used,plan_expires_at,private_enabled,public_codes_enabled,notify_quota,notify_unit_price,notify_used,wa_phone_number_id,wa_display_phone,wa_verified_name,created_at&order=created_at.desc`,
+        `${url}/rest/v1/stores?select=id,name,phone,merchant_code,status,plan,replies_quota,replies_used,plan_expires_at,private_enabled,public_codes_enabled,notify_quota,notify_unit_price,notify_used,wa_phone_number_id,wa_display_phone,wa_verified_name,store_type,created_at&order=created_at.desc`,
         { headers: sbHeaders(key) }
       );
       const data = await r.json();
@@ -213,7 +212,6 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true });
       }
 
-      // ربط رقم التاجر: يكفي Phone Number ID، والباقي من الإعدادات العامة
       if (action === 'wa_connect') {
         const phoneNumberId = String(body.phone_number_id || '').trim();
         if (!/^\d{5,25}$/.test(phoneNumberId)) {
@@ -295,6 +293,8 @@ export default async function handler(req, res) {
       else if (action === 'private_off') patch = { private_enabled: false };
       else if (action === 'public_on') patch = { public_codes_enabled: true };
       else if (action === 'public_off') patch = { public_codes_enabled: false };
+      else if (action === 'store_type_education') patch = { store_type: 'education' };
+      else if (action === 'store_type_general') patch = { store_type: 'general' };
       else if (action === 'notify_set') {
         const quota = toInt(body.quota, 100000);
         const unit = toInt(body.unit_price, 1000000);
