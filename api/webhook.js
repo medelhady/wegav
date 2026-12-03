@@ -1047,7 +1047,23 @@ async function handleMerchant(cfg, phoneNumberId, from, store, msg, session) {
     return sendText(cfg, phoneNumberId, from,
       MSG.quota(store.replies_used || 0, store.replies_quota || 0));
   }
-
+  if (cmd === normalize('مساعدة') || cmd === normalize('مساعده')) {
+    return sendText(cfg, phoneNumberId, from,
+      '📘 دليل استخدام بوت الرد التلقائي\n\n' +
+      'تسجيل: لتسجيل متجرك وإنشاء كود المتجر\n' +
+      'ترحيب: لتعديل رسالة الترحيب لزبائنك\n' +
+      'إضافة: لإضافة رد جديد (كلمة ورد)\n' +
+      'قائمة: لعرض كل ردودك\n' +
+      'تعديل N: لتعديل الرد رقم N\n' +
+      'حذف N: لحذف الرد رقم N\n' +
+      'خاص / عام N: لإظهار الرد أو إخفائه\n' +
+      'رابط: للحصول على رابط متجرك\n' +
+      'حصتي: لمعرفة عدد الردود المتبقية\n' +
+      'إلغاء: للخروج من أي خطوة\n' +
+      'تم: لإنهاء الإضافة\n\n' +
+      'شارك كود متجرك (3 أرقام) مع زبائنك ليحصلوا على ردودك.');
+  }
+  
   const nm = cmd.match(NOTIFY_RE);
   if (nm) {
     if (!store.notify_quota) {
