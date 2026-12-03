@@ -1180,7 +1180,10 @@ async function handleMerchant(cfg, phoneNumberId, from, store, msg, session) {
     await resetSession(cfg, from);
     return sendText(cfg, phoneNumberId, from, MSG.cancelled);
   }
-
+  if (cmd === MY_ADDS_CMD) {
+    await resetSession(cfg, from);
+    return sendReplyList(cfg, phoneNumberId, from, store.id);
+  }
   if (cmd === MENU_CMD) {
     await resetSession(cfg, from);
     return sendMenuButton(cfg, phoneNumberId, from,
