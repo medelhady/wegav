@@ -962,7 +962,7 @@ async function sendWelcome(cfg, phoneNumberId, to, store) {
   }
 }
 
-async function sendReplyList(cfg, phoneNumberId, from, storeId) {
+async function sendReplyList(cfg, phoneNumberId, from, storeId, withHints = true) {
   const rows = await listStoreReplies(cfg, storeId);
   if (rows.length === 0) {
     await resetSession(cfg, from);
@@ -970,16 +970,20 @@ async function sendReplyList(cfg, phoneNumberId, from, storeId) {
   }
 
   const lines = rows.map((r, i) => (i + 1) + '. ' + replyLabel(r));
-  const body =
-    '📋 *ردودك* (' + rows.length + ')\n' +
+  let body =
+    '📋 *إضافاتك* (' + rows.length + ')\n' +
     '━━━━━━━━━━━━\n' +
     lines.join('\n\n') +
-    '\n━━━━━━━━━━━━\n' +
-    '✏️ اكتب *رقم* الرد للتعديل عليه\n' +
-    '🗑 أو *حذف رقم* (مثال: حذف 2)\n' +
-    '🔒 أو *خاص رقم موضوع* لجعله خاصاً\n' +
-    '🔓 أو *عام رقم* لجعله عاماً\n' +
-    '❌ أو *إلغاء* للخروج';
+    '\n━━━━━━━━━━━━';
+
+  if (withHints) {
+    body +=
+      '\n✏️ اكتب *رقم* الرد للتعديل عليه\n' +
+      '🗑 أو *حذف رقم* (مثال: حذف 2)\n' +
+      '🔒 أو *خاص رقم موضوع* لجعله خاصاً\n' +
+      '🔓 أو *عام رقم* لجعله عاماً\n' +
+      '❌ أو *إلغاء* للخروج';
+  }
 
   return sendText(cfg, phoneNumberId, from, body);
 }
