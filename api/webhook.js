@@ -52,6 +52,10 @@ function parseKeywords(text) {
   return [...new Set(list)];
 }
 
+function isEducationStore(store) {
+  return Boolean(store) && store.store_type === 'education';
+}
+
 const ADD_RE = /^ا?ض ?ا?ف ?ه?$/;
 
 const EDIT_CMD = normalize('تعديل');
@@ -101,6 +105,7 @@ const MSG = {
     'اكتب كلمة الرد للحصول عليه.',
   accessInvalid: '❌ *الكود غير صحيح أو منتهي الصلاحية*',
   accessBoundOther: '⛔ *هذا الكود مرتبط برقم آخر*\n\nتواصل مع المتجر للحصول على كود خاص بك.',
+  eduOnly: '⛔ *هذه الميزة متاحة للمتاجر التعليمية فقط*\n\nتواصل مع الإدارة لتفعيلها لحسابك.',
   privateDisabled: '⛔ *ميزة المحتوى الخاص موقوفة لحسابك*\n\nتواصل مع الإدارة لتفعيلها.',
   publicDisabled: '⛔ *الأكواد العامة غير مفعّلة لحسابك*\n\nتواصل مع الإدارة لتفعيلها.',
   storeStopped: '⛔ *حسابك موقوف حالياً*\n\nتواصل مع الإدارة لإعادة التفعيل.',
@@ -184,6 +189,15 @@ const MSG = {
     '📊 *حصتي* ← تفاصيل الاستخدام\n' +
     '❌ *إلغاء* ← الخروج من أي خطوة\n\n' +
     '💡 للمساعدة اكتب *مساعدة*',
+  menuPart2General:
+    '┈┈┈┈ 📢 *المشاركة* ┈┈┈┈\n' +
+    '📣 *إشعار 2* ← إرسال الرد لكل المشتركين\n' +
+    '🔗 *رابط* ← رابط مشاركة لزبائنك\n\n' +
+    '┈┈┈┈ ⚙️ *أخرى* ┈┈┈┈\n' +
+    '📋 *قائمة* ← عرض هذه القائمة\n' +
+    '📊 *حصتي* ← تفاصيل الاستخدام\n' +
+    '❌ *إلغاء* ← الخروج من أي خطوة\n\n' +
+    '💡 للمساعدة اكتب *مساعدة*',
   quota: (used, quota) =>
     '📊 *حصتك*\n\n' +
     'استخدمت: *' + used + '* رد\n' +
@@ -223,12 +237,14 @@ const MSG = {
   keywordTooLong: '⚠️ إحدى الكلمات طويلة جداً (الحد 60 حرفاً).',
   keywordConflict: (list) =>
     '⚠️ *هذه الكلمات مستخدمة في رد آخر:*\n' + list + '\n\nاكتب كلمات أخرى.',
-  saved: (keywords) =>
+  saved: (keywords, edu) =>
     '🎉 *تم حفظ الرد بنجاح*\n\n' +
-    '🔑 الكلمات: ' + keywords.join('، ') + '\n' +
-    '🌐 الرد *عام* ويصل لكل الزبائن.\n\n' +
-    '🔒 لجعله خاصاً اكتب *خاص رقم_الرد موضوع*\n' +
-    '(مثال: خاص 2 دورة1)\n\n' +
+    '🔑 الكلمات: ' + keywords.join('، ') + '\n\n' +
+    (edu
+      ? '🌐 الرد *عام* ويصل لكل الزبائن.\n\n' +
+        '🔒 لجعله خاصاً اكتب *خاص رقم_الرد موضوع*\n' +
+        '(مثال: خاص 2 دورة1)\n\n'
+      : '') +
     'اكتب *قائمة* لعرض كل الخيارات.',
   textTooLong: '⚠️ النص طويل جداً (الحد 1000 حرف). اختصره وأرسله مرة أخرى.',
   textReceived:
@@ -292,6 +308,17 @@ const MSG = {
     '🗑 *حذف رقم الرد* ← مثال: حذف 2\n' +
     '🔒 *خاص رقم الرد موضوع* ← مثال: خاص 2 دورة1\n' +
     '🔓 *عام رقم الرد* ← مثال: عام 2\n' +
+    '🔗 *رابط* ← رابط مشاركة لزبائنك\n' +
+    '📊 *حصتي* ← الردود المستخدمة والمتبقية\n' +
+    '❌ *إلغاء* ← الخروج من أي خطوة\n' +
+    '✅ *تم* ← إنهاء الإضافة أو الحفظ\n' +
+    '━━━━━━━━━━━━\n' +
+    '🔑 شارك كود متجرك (3 أرقام) مع زبائنك ليحصلوا على ردودك.',
+  helpPart2General:
+    '📘 *باقي الأوامر*\n' +
+    '━━━━━━━━━━━━\n' +
+    '✏️ *تعديل* ← تعديل رد موجود\n' +
+    '🗑 *حذف رقم الرد* ← مثال: حذف 2\n' +
     '🔗 *رابط* ← رابط مشاركة لزبائنك\n' +
     '📊 *حصتي* ← الردود المستخدمة والمتبقية\n' +
     '❌ *إلغاء* ← الخروج من أي خطوة\n' +
@@ -402,7 +429,7 @@ async function appendWelcomeMedia(cfg, phone, mediaId) {
   if (!r.ok) throw new Error('welcome append failed');
 }
 
-const STORE_FIELDS = 'id,name,status,merchant_code,replies_quota,replies_used,welcome_text,welcome_media_ids,private_enabled,public_codes_enabled,notify_quota,notify_used,wa_phone_number_id,wa_token';
+const STORE_FIELDS = 'id,name,status,merchant_code,replies_quota,replies_used,welcome_text,welcome_media_ids,private_enabled,public_codes_enabled,notify_quota,notify_used,wa_phone_number_id,wa_token,store_type';
 
 async function getStoreById(cfg, id) {
   const r = await fetch(`${cfg.url}/rest/v1/stores?id=eq.${id}&select=${STORE_FIELDS}`, {
@@ -481,6 +508,7 @@ async function createStore(cfg, phone, name) {
     plan: 'trial',
     replies_quota: TRIAL_REPLIES,
     replies_used: 0,
+    store_type: 'general',
   });
 }
 
@@ -1081,14 +1109,16 @@ function normalizeIncoming(msg) {
 }
 
 async function handleMerchant(cfg, phoneNumberId, from, store, msg, session) {
+  const edu = isEducationStore(store);
+
   // أزرار "المزيد" للدليل والقائمة
   if (msg.type === 'interactive') {
     const btnId = msg.interactive?.button_reply?.id;
     if (btnId === HELP_MORE_ID) {
-      return sendText(cfg, phoneNumberId, from, MSG.helpPart2);
+      return sendText(cfg, phoneNumberId, from, edu ? MSG.helpPart2 : MSG.helpPart2General);
     }
     if (btnId === MENU_MORE_ID) {
-      return sendText(cfg, phoneNumberId, from, MSG.menuPart2);
+      return sendText(cfg, phoneNumberId, from, edu ? MSG.menuPart2 : MSG.menuPart2General);
     }
   }
 
@@ -1148,12 +1178,18 @@ async function handleMerchant(cfg, phoneNumberId, from, store, msg, session) {
     const payload = await buildPayload(cfg, target, MSG.notifyHeader(store.name));
     if (!payload) return sendText(cfg, phoneNumberId, from, MSG.editEmpty);
 
-    const phones = await getRecipients(cfg, store.id, target.topic || null);
+    const phones = await getRecipients(cfg, store.id, edu ? (target.topic || null) : null);
     if (phones.length === 0) return sendText(cfg, phoneNumberId, from, MSG.notifyNoSubscribers);
 
     await patchStore(cfg, store.id, { notify_used: used + 1 });
     await broadcast(cfg, phoneNumberId, payload, phones);
     return sendText(cfg, phoneNumberId, from, MSG.notifyDone(phones.length, quota - used - 1));
+  }
+
+  // أوامر الخاص والأكواد متاحة للمتاجر التعليمية فقط
+  const eduOnlyCmd = /^(كود|خاص) /.test(spaced) || /^عام \d+$/.test(spaced) || /^خاص \d+$/.test(spaced);
+  if (!edu && eduOnlyCmd) {
+    return sendText(cfg, phoneNumberId, from, MSG.eduOnly);
   }
 
   const isPrivateCmd = /^كود /.test(spaced) || /^خاص /.test(spaced);
@@ -1406,7 +1442,7 @@ async function handleMerchant(cfg, phoneNumberId, from, store, msg, session) {
 
   await sbInsert(cfg, 'auto_replies', row);
   await resetSession(cfg, from);
-  return sendText(cfg, phoneNumberId, from, MSG.saved(keywords));
+  return sendText(cfg, phoneNumberId, from, MSG.saved(keywords, edu));
 }
 
 async function handleRegistration(cfg, phoneNumberId, from, msg) {
@@ -1478,7 +1514,7 @@ async function handleCustomer(cfg, phoneNumberId, from, msg, session) {
       return sendText(cfg, phoneNumberId, from, MSG.accessInvalid);
     }
     const store = await getStoreById(cfg, ac.store_id);
-    if (!store || store.status !== 'active' || store.private_enabled === false) {
+    if (!store || store.status !== 'active' || store.private_enabled === false || !isEducationStore(store)) {
       return sendText(cfg, phoneNumberId, from, MSG.accessInvalid);
     }
 
@@ -1508,7 +1544,8 @@ async function handleCustomer(cfg, phoneNumberId, from, msg, session) {
     const isNew = await isNewCustomer(cfg, store.id, from);
     await upsertCustomer(cfg, store.id, from);
 
-    const access = store.private_enabled === false ? null : await getActiveAccess(cfg, session);
+    const eduActive = isEducationStore(store) && store.private_enabled !== false;
+    const access = eduActive ? await getActiveAccess(cfg, session) : null;
     const allowed = access ? (access.topic || 'ALL') : null;
 
     if (type === 'text' && text) {
@@ -1533,6 +1570,7 @@ async function handlePrivateCustomer(pcfg, pid, from, store, msg, session) {
   const type = msg.type;
   const text = type === 'text' ? String(msg.text?.body || '').trim() : '';
   const cmd = normalize(text);
+  const edu = isEducationStore(store);
 
   if (store.status !== 'active') {
     return sendText(pcfg, pid, from, MSG.storeStopped);
@@ -1554,7 +1592,7 @@ async function handlePrivateCustomer(pcfg, pid, from, store, msg, session) {
   await upsertCustomer(pcfg, store.id, from);
 
   const up = text.replace(/\s/g, '').toUpperCase();
-  if (/^[A-Z0-9]{3}$/.test(up) && /[A-Z]/.test(up)) {
+  if (edu && /^[A-Z0-9]{3}$/.test(up) && /[A-Z]/.test(up)) {
     const ac = await getAccessByCode(pcfg, up);
     if (
       !ac || ac.revoked || ac.store_id !== store.id ||
@@ -1577,7 +1615,8 @@ async function handlePrivateCustomer(pcfg, pid, from, store, msg, session) {
       ));
   }
 
-  const access = store.private_enabled === false ? null : await getActiveAccess(pcfg, session);
+  const eduActive = edu && store.private_enabled !== false;
+  const access = eduActive ? await getActiveAccess(pcfg, session) : null;
   const allowed = access ? (access.topic || 'ALL') : null;
 
   if (type === 'text' && text) {
