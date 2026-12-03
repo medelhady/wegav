@@ -81,6 +81,7 @@ const LINK_CMD = normalize('رابط');
 const LEAVE_CMD = normalize('تغيير المتجر');
 const SUB_OFF_CMD = normalize('إيقاف الإشعارات');
 const SUB_ON_CMD = normalize('تشغيل الإشعارات');
+const MY_ADDS_CMD = normalize('إضافاتي');
 const HELP_CMD = normalize('مساعدة');
 const HELP_MORE_ID = 'help_more';
 const MENU_MORE_ID = 'menu_more';
