@@ -9,6 +9,7 @@ const TRIAL_REPLIES = 50;
 const ACCESS_DAYS = 30;
 const TOPIC_MAX = 30;
 const NOTIFY_CHUNK = 15;
+const DUPLICATE_WINDOW_MS = 5000;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const MEDIA_TYPES = ['audio', 'image', 'video'];
 const IGNORED_TYPES = ['unsupported', 'reaction', 'sticker', 'system', 'unknown', 'order', 'contacts', 'location', 'interactive', 'button'];
@@ -385,6 +386,18 @@ async function claimMessage(cfg, id) {
   if (!r.ok) return true;
   const rows = await r.json();
   return Array.isArray(rows) && rows.length > 0;
+}
+
+// يمنع تكرار الأمر نفسه خلال ثوانٍ قليلة، فلا يُرسل رد ثانٍ ولا تُحسب تكلفة إضافية
+async function isDuplicateCommand(cfg, phone, text) {
+  const cmd = normalize(text);
+  if (!cmd) return false;
+  const session = await getSession(cfg, phone);
+  const now = Date.now();
+  const lastAt = session.last_cmd_at ? new Date(session.last_cmd_at).getTime() : 0;
+  const dup = session.last_cmd === cmd && now - lastAt < DUPLICATE_WINDOW_MS;
+  await setSession(cfg, phone, { last_cmd: cmd, last_cmd_at: new Date(now).toISOString() });
+  return dup;
 }
 
 async function sbInsert(cfg, table, row) {
@@ -1774,6 +1787,11 @@ async function handleMessage(cfg, phoneNumberId, msg) {
 
   const from = String(msg.from || '');
   const session = await getSession(cfg, from);
+
+  // تجاهل الأمر المكرر خلال ثوانٍ قليلة (لا رسائل إضافية ولا تكلفة)
+  if (msg.type === 'text' && await isDuplicateCommand(cfg, from, msg.text?.body || '')) {
+    return;
+  }
 
   if (BOT_PHONE_NUMBER_ID && phoneNumberId === BOT_PHONE_NUMBER_ID) {
     const bcfg = { ...cfg, token: BOT_WA_TOKEN || cfg.token };
