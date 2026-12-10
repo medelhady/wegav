@@ -1226,7 +1226,7 @@ async function handleMerchant(cfg, phoneNumberId, from, store, msg, session) {
     return sendReplyList(cfg, phoneNumberId, from, store.id, false);
   }
 
-  if (cmd === MENU_CMD) {
+  if (cmd === MENU_CMD || fz === fuzzyCmd('قائمة')) {
     // نحفظ حالة القائمة ليُفهم الرقم التالي كاختيار من الأرقام
     await resetSession(cfg, from, 'await_menu');
     return sendMenuButton(cfg, phoneNumberId, from,
