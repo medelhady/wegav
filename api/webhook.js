@@ -1209,6 +1209,7 @@ async function handleMerchant(cfg, phoneNumberId, from, store, msg, session) {
   const spaced = text.replace(/\s+/g, ' ');
   const cmd = normalize(text);
   const cmdNoSpace = cmd.replace(/\s/g, '');
+    const fz = fuzzyCmd(text);
   const isMedia = MEDIA_TYPES.includes(type);
 
   if (store.status !== 'active') {
