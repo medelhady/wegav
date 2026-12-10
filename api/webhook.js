@@ -105,6 +105,7 @@ const HELP_CMD = normalize('مساعدة');
 const HELP_MORE_ID = 'help_more';
 const MENU_MORE_ID = 'menu_more';
 const NOTIFY_RE = /^اشعار (\d+)$/;
+const BOT_CENTRAL_BUTTONS = { register_store: 'تسجيل', contact_admin: 'تواصل' };
 
 const MSG = {
   customerWelcome:
