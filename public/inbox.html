@@ -1,1 +1,102 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>المراسلات</title>
+<style>
+  body{font-family:sans-serif;margin:0;background:#f4f5f7}
+  .wrap{display:flex;height:100vh}
+  .list{width:32%;background:#fff;border-left:1px solid #ddd;overflow:auto}
+  .main{flex:1;display:flex;flex-direction:column}
+  .thread{flex:1;overflow:auto;padding:12px}
+  .b{max-width:70%;padding:8px 12px;border-radius:10px;margin:6px 0;white-space:pre-wrap;word-break:break-word}
+  .in{background:#fff;border:1px solid #ddd}
+  .out{background:#d9fdd3;margin-right:auto}
+  .item{padding:10px;border-bottom:1px solid #eee;cursor:pointer}
+  .item.active{background:#eef6ff}
+  .sub{color:#666;font-size:13px}
+  .badge{background:#25d366;color:#fff;border-radius:10px;padding:1px 7px;font-size:12px}
+  .warn{color:#b00;padding:8px 12px}
+  form{display:flex;gap:6px;padding:10px;border-top:1px solid #ddd;background:#fff}
+  textarea{flex:1;padding:8px;height:50px}
+  button{padding:8px 14px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="login" style="padding:20px">
+  <input id="pw" type="password" placeholder="كلمة السر">
+  <button onclick="login()">دخول</button>
+</div>
+<div class="wrap" id="app" style="display:none">
+  <div class="list" id="list"></div>
+  <div class="main">
+    <div class="thread" id="thread"><div class="sub">اختر محادثة من القائمة</div></div>
+    <div id="warn"></div>
+    <form onsubmit="send(event)">
+      <textarea id="txt" placeholder="اكتب الرد"></textarea>
+      <button>إرسال</button>
+    </form>
+  </div>
+</div>
+<script>
+let PW = '', CUR = null;
+const esc = s => String(s || '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 
+async function api(path, opts = {}) {
+  opts.headers = { ...(opts.headers || {}), 'x-admin-password': PW, 'Content-Type': 'application/json' };
+  const r = await fetch('/api/inbox' + path, opts);
+  return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+}
+
+async function login() {
+  PW = document.getElementById('pw').value;
+  const r = await api('');
+  if (r.status === 401) return alert('كلمة السر غير صحيحة');
+  document.getElementById('login').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  loadList();
+  setInterval(() => { loadList(); if (CUR) openChat(CUR, true); }, 20000);
+}
+
+async function loadList() {
+  const r = await api('');
+  const list = document.getElementById('list');
+  list.innerHTML = (r.data || []).map(c => {
+    const preview = c.last.body || ('[' + (c.last.media_kind || 'ملف') + ']');
+    const badge = c.unread ? '<span class="badge">' + c.unread + '</span>' : '';
+    return '<div class="item ' + (c.phone === CUR ? 'active' : '') + '" onclick="openChat(\'' + c.phone + '\')">' +
+      '<div><b>' + esc(c.phone) + '</b> ' + badge + '</div>' +
+      '<div class="sub">' + esc(preview).slice(0, 60) + '</div></div>';
+  }).join('') || '<div class="sub" style="padding:12px">لا توجد مراسلات</div>';
+}
+
+async function openChat(phone, silent) {
+  CUR = phone;
+  const r = await api('?phone=' + encodeURIComponent(phone));
+  const thread = document.getElementById('thread');
+  thread.innerHTML = (r.data.messages || []).map(m => {
+    const cls = m.direction === 'out' ? 'out' : 'in';
+    const text = m.body || ('[' + (m.media_kind || 'ملف') + ']');
+    return '<div class="b ' + cls + '">' + esc(text) + '</div>';
+  }).join('');
+  thread.scrollTop = thread.scrollHeight;
+  document.getElementById('warn').innerHTML = r.data.windowOpen ? '' :
+    '<div class="warn">⚠️ انتهت نافذة 24 ساعة، لا يمكن الرد النصي الآن</div>';
+  if (!silent) loadList();
+}
+
+async function send(e) {
+  e.preventDefault();
+  const txt = document.getElementById('txt');
+  const text = txt.value.trim();
+  if (!text || !CUR) return;
+  const r = await api('', { method: 'POST', body: JSON.stringify({ phone: CUR, text }) });
+  if (r.status === 409) return alert('انتهت نافذة 24 ساعة، لا يمكن الرد النصي الآن');
+  if (!r.ok) return alert('تعذر الإرسال: ' + (r.data.error || ''));
+  txt.value = '';
+  openChat(CUR);
+}
+</script>
+</body>
+</html>
