@@ -51,6 +51,14 @@ function normalize(text) {
     .replace(/\s+/g, ' ')
     .trim();
 }
+// تطبيع متسامح للأوامر: يحذف "ال" من البداية، ويوحّد الألف والياء والهاء والقاف الشائعة
+function fuzzyCmd(text) {
+  let s = normalize(text).replace(/\s/g, '');
+  s = s.replace(/[ؤئء]/g, '').replace(/ـ/g, '');
+  s = s.replace(/^ال/, '');
+  s = s.replace(/ا/g, '').replace(/ي/g, '').replace(/و/g, '').replace(/ه$/, '');
+  return s;
+}
 
 function normalizePhone(p) {
   const d = String(p || '').replace(/\D/g, '');
