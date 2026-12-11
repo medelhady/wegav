@@ -40,6 +40,9 @@ const MENU_NUMBER_MAP = {
   '6': 'رابط',
 };
 
+// أزرار الترحيب المركزي: معرّف الزر يُترجم إلى النص المقابل ليُعالج كأمر عادي
+const BOT_CENTRAL_BUTTONS = { register_store: 'تسجيل', contact_admin: 'تواصل' };
+
 function normalize(text) {
   return String(text || '')
     .normalize('NFKC')
@@ -51,6 +54,7 @@ function normalize(text) {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
 // تطبيع متسامح للأوامر: يحذف "ال" من البداية، ويوحّد الألف والياء والهاء والقاف الشائعة
 function fuzzyCmd(text) {
   let s = normalize(text).replace(/\s/g, '');
@@ -102,10 +106,11 @@ const SUB_OFF_CMD = normalize('إيقاف الإشعارات');
 const SUB_ON_CMD = normalize('تشغيل الإشعارات');
 const MY_ADDS_CMD = normalize('إضافاتي');
 const HELP_CMD = normalize('مساعدة');
+const CONTACT_CMD = normalize('تواصل');
+const END_CHAT_CMD = normalize('إنهاء');
 const HELP_MORE_ID = 'help_more';
 const MENU_MORE_ID = 'menu_more';
 const NOTIFY_RE = /^اشعار (\d+)$/;
-const BOT_CENTRAL_BUTTONS = { register_store: 'تسجيل', contact_admin: 'تواصل' };
 
 const MSG = {
   customerWelcome:
@@ -113,7 +118,7 @@ const MSG = {
     'للحصول على الردود أرسل *كود المتجر* المكون من 3 أرقام.\n' +
     'مثال: 924\n\n' +
     'وإذا كنت تريد تسجيل متجرك، اكتب *تسجيل*.',
-    adminChatStart:
+  adminChatStart:
     '💬 *تم فتح المراسلة مع الإدارة*\n\n' +
     'أرسل رسالتك الآن، وسيصلك الرد قريباً.\n' +
     'للخروج اكتب *إنهاء*.',
@@ -959,6 +964,41 @@ async function sendButtonMessage(cfg, phoneNumberId, to, body, buttonId) {
   }
 }
 
+// ترحيب الرقم المركزي بزرّين (تسجيل متجر، تواصل معنا)، والنص قابل للتعديل من الإدارة
+async function sendCentralWelcome(cfg, phoneNumberId, to) {
+  const r = await fetch(`${GRAPH}/${phoneNumberId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to,
+      type: 'interactive',
+      interactive: {
+        type: 'button',
+        body: { text: MSG.customerWelcome },
+        action: {
+          buttons: [
+            { type: 'reply', reply: { id: 'register_store', title: 'تسجيل متجر' } },
+            { type: 'reply', reply: { id: 'contact_admin', title: 'تواصل معنا' } },
+          ],
+        },
+      },
+    }),
+  });
+  if (!r.ok) return sendRaw(cfg, phoneNumberId, to, MSG.customerWelcome);
+}
+
+async function saveAdminChat(cfg, phone, direction, body, mediaPath, mediaKind) {
+  await sbInsert(cfg, 'admin_chats', {
+    phone,
+    direction,
+    body,
+    media_path: mediaPath,
+    media_kind: mediaKind,
+    read_by_admin: direction === 'out',
+  });
+}
+
 async function sendHelpButton(cfg, phoneNumberId, to, body) {
   return sendButtonMessage(cfg, phoneNumberId, to, body, HELP_MORE_ID);
 }
@@ -1217,7 +1257,7 @@ async function handleMerchant(cfg, phoneNumberId, from, store, msg, session) {
   const spaced = text.replace(/\s+/g, ' ');
   const cmd = normalize(text);
   const cmdNoSpace = cmd.replace(/\s/g, '');
-    const fz = fuzzyCmd(text);
+  const fz = fuzzyCmd(text);
   const isMedia = MEDIA_TYPES.includes(type);
 
   if (store.status !== 'active') {
@@ -1653,6 +1693,12 @@ async function handleCustomer(cfg, phoneNumberId, from, msg, session) {
     return sendKeywordMenu(cfg, phoneNumberId, from, store.id);
   }
 
+  // الرقم المركزي: أي رسالة غير مفهومة تعيد عرض الترحيب بالزرّين
+  if (BOT_PHONE_NUMBER_ID && phoneNumberId === BOT_PHONE_NUMBER_ID) {
+    await setSession(cfg, from, { state: 'customer' });
+    return sendCentralWelcome(cfg, phoneNumberId, from);
+  }
+
   if (!session.state || session.state === 'idle') {
     await setSession(cfg, from, { state: 'customer' });
     return sendText(cfg, phoneNumberId, from, MSG.customerWelcome);
@@ -1817,6 +1863,11 @@ async function handleCentralAdmin(cfg, pid, from, msg, session) {
 async function handleMessage(cfg, phoneNumberId, msg) {
   await loadBotMessages(cfg);
 
+  // ضغطة زر الترحيب المركزي تُحوَّل إلى نص لتُعالج كالأمر العادي
+  if (msg.type === 'interactive' && BOT_CENTRAL_BUTTONS[msg.interactive?.button_reply?.id]) {
+    msg = { ...msg, type: 'text', text: { body: BOT_CENTRAL_BUTTONS[msg.interactive.button_reply.id] } };
+  }
+
   const from = String(msg.from || '');
   const session = await getSession(cfg, from);
 
@@ -1831,6 +1882,34 @@ async function handleMessage(cfg, phoneNumberId, msg) {
     if (ADMIN_WA_NUMBER && from === ADMIN_WA_NUMBER) {
       const handled = await handleCentralAdmin(bcfg, phoneNumberId, from, msg, session);
       if (handled) return;
+    }
+
+    // وضع المراسلة مع الإدارة
+    if (session.state === 'await_admin_chat') {
+      const t = msg.type === 'text' ? String(msg.text?.body || '').trim() : '';
+      if (normalize(t) === END_CHAT_CMD) {
+        await resetSession(bcfg, from);
+        return sendText(bcfg, phoneNumberId, from, MSG.adminChatEnded);
+      }
+      if (MEDIA_TYPES.includes(msg.type)) {
+        try {
+          const path = await saveCentralMedia(bcfg, msg, msg.type);
+          await saveAdminChat(bcfg, from, 'in', null, path, msg.type);
+        } catch (err) {
+          console.error('admin chat media error:', err?.message || err);
+        }
+        return;
+      }
+      if (msg.type === 'text' && t) {
+        await saveAdminChat(bcfg, from, 'in', t, null, null);
+      }
+      return;
+    }
+
+    // بدء المراسلة مع الإدارة
+    if (msg.type === 'text' && normalize(msg.text?.body || '') === CONTACT_CMD) {
+      await setSession(bcfg, from, { state: 'await_admin_chat' });
+      return sendText(bcfg, phoneNumberId, from, MSG.adminChatStart);
     }
 
     if (session.state === 'await_store_name') {
