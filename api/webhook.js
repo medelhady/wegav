@@ -1638,6 +1638,13 @@ async function handleCustomer(cfg, phoneNumberId, from, msg, session) {
   }
 
   if (cmd === SUB_OFF_CMD || cmd === SUB_ON_CMD) {
+      // الزبون يكتب 0 لعرض المحتوى (القائمة المرقمة) في أي وقت
+  if (text === '0' && session.active_store_id) {
+    const store = await getStoreById(cfg, session.active_store_id);
+    if (store && store.status === 'active') {
+      return sendKeywordMenu(cfg, phoneNumberId, from, store.id);
+    }
+  }
     if (!session.active_store_id) {
       return sendText(cfg, phoneNumberId, from, MSG.notifyNoStore);
     }
