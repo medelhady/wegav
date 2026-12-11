@@ -11,9 +11,9 @@ const TOPIC_MAX = 30;
 const NOTIFY_CHUNK = 15;
 const DUPLICATE_WINDOW_MS = 5000;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const MEDIA_TYPES = ['audio', 'image', 'video'];
+const MEDIA_TYPES = ['audio', 'image', 'video', 'document'];
 const IGNORED_TYPES = ['unsupported', 'reaction', 'sticker', 'system', 'unknown', 'order', 'contacts', 'location', 'interactive', 'button'];
-const KIND_AR = { audio: 'صوت', image: 'صورة', video: 'فيديو' };
+const KIND_AR = { audio: 'صوت', image: 'صورة', video: 'فيديو', document: 'مستند' };
 const BOT_NUMBER = (process.env.BOT_WA_NUMBER || '22224404036').replace(/\D/g, '');
 const BOT_PHONE_NUMBER_ID = (process.env.BOT_PHONE_NUMBER_ID || '').trim();
 const BOT_WA_TOKEN = (process.env.BOT_WA_TOKEN || '').trim();
@@ -24,11 +24,13 @@ const EXT_BY_MIME = {
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
   'image/heic': 'heic', 'image/heif': 'heif',
   'video/mp4': 'mp4', 'video/3gpp': '3gp', 'video/quicktime': 'mov', 'video/webm': 'webm',
+  'application/pdf': 'pdf',
 };
 
 const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'heif'];
 const VIDEO_EXT = ['mp4', 'mov', '3gp', 'webm'];
 const AUDIO_EXT = ['ogg', 'mp3', 'm4a', 'amr', 'aac', 'opus'];
+const DOC_EXT = ['pdf'];
 
 // أرقام القائمة للتاجر: الرقم يُترجم إلى الأمر المقابل عندما يكون التاجر في القائمة
 const MENU_NUMBER_MAP = {
@@ -252,12 +254,12 @@ const MSG = {
     '🎉 *رسالة الترحيب*\n\n' +
     'أرسل الآن كل ما تريد أن يستقبله الزبون عند دخول متجرك:\n' +
     '• نص مكتوب\n' +
-    '• صور أو صوت أو فيديو (يمكنك إرسال عدة ملفات)\n\n' +
+    '• صور أو صوت أو فيديو أو مستند PDF (يمكنك إرسال عدة ملفات)\n\n' +
     'عند الانتهاء اكتب *تم* للحفظ.\n' +
     'للتراجع اكتب *إلغاء*، ولحذفها اكتب *حذف الترحيب*.',
   welcomeTextReceived:
     '✅ *تم استلام النص*\n\n' +
-    'أرسل الصور أو الصوت أو الفيديو إن أردت، ثم اكتب *تم* للحفظ.',
+    'أرسل الصور أو الصوت أو الفيديو أو PDF إن أردت، ثم اكتب *تم* للحفظ.',
   welcomeEmpty: '📎 لم ترسل شيئاً بعد.\nأرسل نصاً أو ملفات، ثم اكتب *تم*.',
   welcomeSaved: (count, hasText) =>
     '✅ *تم حفظ رسالة الترحيب*\n\n' +
@@ -269,7 +271,7 @@ const MSG = {
     '➕ *إضافة رد جديد*\n\n' +
     'أرسل الرد الآن:\n' +
     '• نص مكتوب\n' +
-    '• أو صورة، أو صوت، أو فيديو\n\n' +
+    '• أو صورة، أو صوت، أو فيديو، أو مستند PDF\n\n' +
     'لأكثر من ملف أرسلها واحداً تلو الآخر، ثم اكتب *تم*.\n' +
     'للتراجع اكتب *إلغاء*.',
   filesReceived: (count) =>
@@ -535,7 +537,7 @@ async function patchStore(cfg, id, patch) {
 }
 
 async function getMediaRow(cfg, id) {
-  const r = await fetch(`${cfg.url}/rest/v1/media_files?id=eq.${id}&select=kind,storage_path`, {
+  const r = await fetch(`${cfg.url}/rest/v1/media_files?id=eq.${id}&select=kind,storage_path,original_name`, {
     headers: sbHeaders(cfg.key),
   });
   const rows = await r.json();
@@ -635,14 +637,14 @@ async function buildPayload(cfg, row, header) {
   if (ids.length === 0) return null;
 
   const r = await fetch(
-    `${cfg.url}/rest/v1/media_files?id=in.(${ids.join(',')})&select=id,kind,storage_path`,
+    `${cfg.url}/rest/v1/media_files?id=in.(${ids.join(',')})&select=id,kind,storage_path,original_name`,
     { headers: sbHeaders(cfg.key) }
   );
   const files = await r.json();
   if (!Array.isArray(files)) return null;
 
   const byId = new Map(files.map(f => [f.id, f]));
-  const items = ids.map(id => byId.get(id)).filter(Boolean).map(f => ({ kind: f.kind, path: f.storage_path }));
+  const items = ids.map(id => byId.get(id)).filter(Boolean).map(f => ({ kind: f.kind, path: f.storage_path, name: f.original_name }));
   if (items.length === 0) return null;
   return { type: 'media', header, items };
 }
@@ -656,7 +658,7 @@ async function sendPayloadTo(cfg, phoneNumberId, to, payload) {
   for (let i = 0; i < payload.items.length; i++) {
     const it = payload.items[i];
     const caption = i === 0 && it.kind !== 'audio' ? payload.header.trim() : null;
-    await sendMediaTo(cfg, phoneNumberId, to, it.kind, it.path, caption);
+    await sendMediaTo(cfg, phoneNumberId, to, it.kind, it.path, caption, it.name);
   }
 }
 
@@ -845,6 +847,8 @@ function replyLabel(row) {
     kind = '📝 نص';
   } else if (row.kind === 'album') {
     kind = '🖼 ألبوم (' + (row.media_ids || []).length + ' ملفات)';
+  } else if (row.kind === 'document') {
+    kind = '📄 مستند';
   } else {
     kind = (row.kind === 'image' ? '🖼 ' : row.kind === 'audio' ? '🎤 ' : '🎬 ') + (KIND_AR[row.kind] || 'ملف');
   }
@@ -913,12 +917,19 @@ async function signLink(cfg, path, seconds) {
   return `${cfg.url}/storage/v1${sd.signedURL}`;
 }
 
-async function sendMediaTo(cfg, phoneNumberId, to, kind, path, caption) {
+// يُرسل ملفاً من التخزين: المستندات تُرسل بنوع document مع اسم الملف، والباقي كالسابق
+async function sendMediaTo(cfg, phoneNumberId, to, kind, path, caption, fileName) {
   const link = await signLink(cfg, path, 600);
   if (!link) return false;
-  const type = kind === 'audio' ? 'audio' : kind === 'image' ? 'image' : 'video';
+  let type;
+  if (kind === 'audio') type = 'audio';
+  else if (kind === 'image') type = 'image';
+  else if (kind === 'document') type = 'document';
+  else type = 'video';
+
   const media = { link };
   if (type !== 'audio' && caption) media.caption = String(caption).slice(0, 1024);
+  if (type === 'document') media.filename = fileName || 'document.pdf';
 
   const r = await fetch(`${GRAPH}/${phoneNumberId}/messages`, {
     method: 'POST',
@@ -1026,7 +1037,7 @@ async function sendWelcome(cfg, phoneNumberId, to, store) {
   if (ids.length === 0) return;
 
   const r = await fetch(
-    `${cfg.url}/rest/v1/media_files?id=in.(${ids.join(',')})&select=id,kind,storage_path`,
+    `${cfg.url}/rest/v1/media_files?id=in.(${ids.join(',')})&select=id,kind,storage_path,original_name`,
     { headers: sbHeaders(cfg.key) }
   );
   const files = await r.json();
@@ -1035,7 +1046,7 @@ async function sendWelcome(cfg, phoneNumberId, to, store) {
   const byId = new Map(files.map(f => [f.id, f]));
   for (const id of ids) {
     const mf = byId.get(id);
-    if (mf) await sendMediaTo(cfg, phoneNumberId, to, mf.kind, mf.storage_path, null);
+    if (mf) await sendMediaTo(cfg, phoneNumberId, to, mf.kind, mf.storage_path, null, mf.original_name);
   }
 }
 
@@ -1066,7 +1077,7 @@ async function sendReplyList(cfg, phoneNumberId, from, storeId, withHints = true
 }
 
 async function sendMediaReply(cfg, phoneNumberId, to, kind, mediaRow) {
-  await sendMediaTo(cfg, phoneNumberId, to, kind, mediaRow.storage_path, null);
+  await sendMediaTo(cfg, phoneNumberId, to, kind, mediaRow.storage_path, null, mediaRow.original_name);
 }
 
 async function sendEditMenu(cfg, phoneNumberId, from, replyId) {
@@ -1120,7 +1131,7 @@ async function sendReply(cfg, phoneNumberId, to, row) {
     const ids = row.media_ids || [];
     if (ids.length === 0) return;
     const mr = await fetch(
-      `${cfg.url}/rest/v1/media_files?id=in.(${ids.join(',')})&select=id,kind,storage_path`,
+      `${cfg.url}/rest/v1/media_files?id=in.(${ids.join(',')})&select=id,kind,storage_path,original_name`,
       { headers: sbHeaders(cfg.key) }
     );
     const files = await mr.json();
@@ -1213,12 +1224,17 @@ async function applyEdit(cfg, phoneNumberId, from, session) {
   return sendText(cfg, phoneNumberId, from, MSG.editSaved(current.length + added.length));
 }
 
+// الصور والفيديو والصوت تُعرف من نوعها، أما PDF فيبقى document
 function normalizeIncoming(msg) {
   if (msg.type !== 'document') return msg;
   const doc = msg.document || {};
   const mime = String(doc.mime_type || '').toLowerCase();
   const name = String(doc.filename || '').toLowerCase();
   const ext = name.includes('.') ? name.split('.').pop() : '';
+
+  if (mime === 'application/pdf' || DOC_EXT.includes(ext)) {
+    return { ...msg, type: 'document', document: doc };
+  }
 
   let kind = null;
   if (mime.startsWith('image/') || IMAGE_EXT.includes(ext)) kind = 'image';
@@ -1766,7 +1782,7 @@ async function handlePrivateCustomer(pcfg, pid, from, store, msg, session) {
     const choice = await resolveMenuChoice(pcfg, store.id, normalize(text));
     const lookupText = choice || text;
     const row = await findReplyForText(pcfg, store.id, lookupText, allowed);
-    if (row) return deliverChargedReply(pcfg, pid, from, store, row);
+    if (row) return deliverChargedReply(cfg, pid, from, store, row);
   }
 
   return sendKeywordMenu(pcfg, pid, from, store.id);
