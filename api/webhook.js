@@ -1028,25 +1028,32 @@ async function sendText(cfg, phoneNumberId, to, body) {
 async function sendWelcome(cfg, phoneNumberId, to, store) {
   const ids = store.welcome_media_ids || [];
   if (ids.length === 0 && !store.welcome_text) {
-    return sendText(cfg, phoneNumberId, to, MSG.customerStoreSet(store.name));
+    await sendText(cfg, phoneNumberId, to, MSG.customerStoreSet(store.name));
+  } else {
+    if (store.welcome_text) {
+      await sendRaw(cfg, phoneNumberId, to, store.welcome_text);
+    }
+    if (ids.length > 0) {
+      const r = await fetch(
+        `${cfg.url}/rest/v1/media_files?id=in.(${ids.join(',')})&select=id,kind,storage_path,original_name`,
+        { headers: sbHeaders(cfg.key) }
+      );
+      const files = await r.json();
+      if (Array.isArray(files)) {
+        const byId = new Map(files.map(f => [f.id, f]));
+        for (const id of ids) {
+          const mf = byId.get(id);
+          if (mf) await sendMediaTo(cfg, phoneNumberId, to, mf.kind, mf.storage_path, null, mf.original_name);
+        }
+      }
+    }
   }
 
-  if (store.welcome_text) {
-    await sendRaw(cfg, phoneNumberId, to, store.welcome_text);
-  }
-  if (ids.length === 0) return;
-
-  const r = await fetch(
-    `${cfg.url}/rest/v1/media_files?id=in.(${ids.join(',')})&select=id,kind,storage_path,original_name`,
-    { headers: sbHeaders(cfg.key) }
-  );
-  const files = await r.json();
-  if (!Array.isArray(files)) return;
-
-  const byId = new Map(files.map(f => [f.id, f]));
-  for (const id of ids) {
-    const mf = byId.get(id);
-    if (mf) await sendMediaTo(cfg, phoneNumberId, to, mf.kind, mf.storage_path, null, mf.original_name);
+  // توجيه الزبون للخطوة التالية: القائمة أو تعليمات الصفر
+  const keywords = await listMenuKeywords(cfg, store.id);
+  if (keywords.length > 0) {
+    await sendText(cfg, phoneNumberId, to, '💬 اكتب *0* لعرض المحتوى، أو أرسل رقم الخيار مباشرة.');
+    await sendKeywordMenu(cfg, phoneNumberId, to, store.id);
   }
 }
 
@@ -1638,19 +1645,20 @@ async function handleCustomer(cfg, phoneNumberId, from, msg, session) {
   }
 
   if (cmd === SUB_OFF_CMD || cmd === SUB_ON_CMD) {
-      // الزبون يكتب 0 لعرض المحتوى (القائمة المرقمة) في أي وقت
-  if (text === '0' && session.active_store_id) 
-    const store = await getStoreById(cfg, session.active_store_id);
-    if (store && store.status === 'active') {
-      return sendKeywordMenu(cfg, phoneNumberId, from, store.id);
-    }
-  
     if (!session.active_store_id) {
       return sendText(cfg, phoneNumberId, from, MSG.notifyNoStore);
     }
     const on = cmd === SUB_ON_CMD;
     await upsertCustomer(cfg, session.active_store_id, from, on);
     return sendText(cfg, phoneNumberId, from, on ? MSG.customerSubscribed : MSG.customerUnsubscribed);
+  }
+
+  // الزبون يكتب 0 لعرض المحتوى (القائمة المرقمة) في أي وقت
+  if (text === '0' && session.active_store_id) {
+    const store = await getStoreById(cfg, session.active_store_id);
+    if (store && store.status === 'active') {
+      return sendKeywordMenu(cfg, phoneNumberId, from, store.id);
+    }
   }
 
   if (/^\d{3}$/.test(text)) {
@@ -1789,7 +1797,7 @@ async function handlePrivateCustomer(pcfg, pid, from, store, msg, session) {
     const choice = await resolveMenuChoice(pcfg, store.id, normalize(text));
     const lookupText = choice || text;
     const row = await findReplyForText(pcfg, store.id, lookupText, allowed);
-    if (row) return deliverChargedReply(cfg, pid, from, store, row);
+    if (row) return deliverChargedReply(pcfg, pid, from, store, row);
   }
 
   return sendKeywordMenu(pcfg, pid, from, store.id);
