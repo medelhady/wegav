@@ -117,20 +117,22 @@
   .iphone .notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:96px;height:26px;background:#000;border-radius:20px;z-index:3}
   .wa-head{background:#1f2c34;padding:44px 14px 12px;display:flex;align-items:center;gap:10px;font-size:14px}
   .wa-head .av{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--teal),var(--gold));display:grid;place-items:center}
-  .chat{flex:1;padding:12px 10px;display:flex;flex-direction:column;gap:9px;overflow:hidden;background:#0b141a}
-  .msg{max-width:82%;padding:9px 12px;border-radius:14px;font-size:13.5px;line-height:1.6;opacity:0;transform:translateY(12px) scale(.94);animation:msgIn .6s var(--ease) forwards;color:#e9f5f5}
-  .msg.in{background:#202c33;align-self:flex-start}
-  .msg.out{background:#005c4b;align-self:flex-end}
-  @keyframes msgIn{to{opacity:1;transform:none}}
-  .msg:nth-child(1){animation-delay:1.6s}.msg:nth-child(2){animation-delay:2.5s}.msg:nth-child(3){animation-delay:3.4s}.msg:nth-child(4){animation-delay:4.3s}
-  .typing{align-self:flex-end;background:#005c4b;padding:10px 14px;border-radius:14px;display:flex;gap:4px;opacity:0;animation:msgIn .3s 3.9s forwards}
-  .typing i{width:6px;height:6px;border-radius:50%;background:#fff;animation:dot 1s infinite}
-  .typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
-  @keyframes dot{0%,100%{opacity:.3}50%{opacity:1}}
   .float-card{position:absolute;z-index:5;background:rgba(255,255,255,.1);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.2);border-radius:18px;padding:12px 14px;font-size:13px;box-shadow:0 20px 40px rgba(0,0,0,.35);animation:floaty2 5s ease-in-out infinite}
   .float-card b{display:block;font-family:"Noto Kufi Arabic";font-size:20px;color:var(--gold)}
   .fc1{top:12%;left:-30px}.fc2{bottom:14%;right:-30px;animation-delay:-2.5s}
   @keyframes floaty2{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+
+  /* شاشة الهاتف: فئات النشاط تتبدل تلقائياً */
+  .cat-screen{position:relative;flex:1;overflow:hidden;background:linear-gradient(160deg,#0b141a,#0e2a2c)}
+  .cat-item{position:absolute;inset:0;padding:70px 22px 26px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:#fff;opacity:0;transform:translateY(40px) scale(.92);transition:opacity .7s var(--ease),transform .7s var(--ease)}
+  .cat-item.on{opacity:1;transform:none}
+  .cat-item .cic{width:110px;height:110px;border-radius:34px;display:grid;place-items:center;font-size:58px;box-shadow:0 20px 40px rgba(0,0,0,.35)}
+  .cat-item h4{font-family:"Noto Kufi Arabic";font-weight:900;font-size:24px;margin:20px 0 8px}
+  .cat-item p{font-size:14px;line-height:1.7;color:rgba(255,255,255,.85)}
+  .cat-item .chip{margin-top:14px;background:rgba(255,255,255,.14);padding:6px 14px;border-radius:999px;font-size:12px}
+  .cat-dots{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:6px;z-index:6}
+  .cat-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.3);transition:all .4s var(--ease)}
+  .cat-dots i.on{background:var(--gold);width:18px;border-radius:6px}
 
   /* ===== الأقسام ===== */
   section.block{padding:100px 0;position:relative;z-index:1}
@@ -201,7 +203,14 @@
   .demo-head{display:flex;align-items:center;gap:10px;padding-bottom:14px;margin-bottom:12px;border-bottom:1px solid var(--line);font-size:14px}
   .demo-head .dot{width:10px;height:10px;border-radius:50%;background:var(--wa);animation:ping 1.8s infinite}
   .demo-chat{height:370px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:6px;scrollbar-width:thin}
-  .demo-chat .msg{opacity:1;transform:none;animation:msgIn .5s var(--ease) forwards;max-width:85%}
+  .msg{max-width:85%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.6;color:#e9f5f5;animation:msgIn .5s var(--ease) both}
+  .msg.in{background:#202c33;align-self:flex-start}
+  .msg.out{background:#005c4b;align-self:flex-end}
+  @keyframes msgIn{from{opacity:0;transform:translateY(12px) scale(.94)}to{opacity:1;transform:none}}
+  .typing{align-self:flex-end;background:#005c4b;padding:10px 14px;border-radius:14px;display:flex;gap:4px}
+  .typing i{width:6px;height:6px;border-radius:50%;background:#fff;animation:dot 1s infinite}
+  .typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+  @keyframes dot{0%,100%{opacity:.3}50%{opacity:1}}
   .audio{display:flex;align-items:center;gap:10px;background:#005c4b;padding:10px 14px;border-radius:16px;min-width:230px}
   .audio button,.video button{width:40px;height:40px;border-radius:50%;border:none;background:#fff;color:#005c4b;cursor:pointer;font-size:14px;flex-shrink:0}
   .wave{display:flex;gap:3px;align-items:center;height:28px;flex:1}
@@ -388,12 +397,14 @@
       <div class="screen">
         <div class="notch"></div>
         <div class="wa-head"><div class="av">🏪</div><div><b>متجرك</b><br><small>متصل الآن</small></div></div>
-        <div class="chat">
-          <div class="msg in">مرحبا، عندكم حجز لليوم؟</div>
-          <div class="msg out">👋 أهلاً بك! اكتب <b>1</b> للحجز أو <b>2</b> للأسعار</div>
-          <div class="msg in">1</div>
-          <div class="msg out">✅ تم تسجيل طلبك، وصلتك التفاصيل</div>
-          <div class="typing"><i></i><i></i><i></i></div>
+        <div class="cat-screen" id="catScreen" aria-live="polite">
+          <div class="cat-item on"><div class="cic" style="background:linear-gradient(145deg,#c2532f,#e07a3a)">🍽️</div><h4>مطعم</h4><p>طلبات واتساب تلقائية وقائمة طعام بصور</p><span class="chip">طلبات · توصيل</span></div>
+          <div class="cat-item"><div class="cic" style="background:linear-gradient(145deg,#2f8f91,#4fb5a8)">🛍️</div><h4>محل</h4><p>كتالوج منتجات وردود فورية على الأسعار</p><span class="chip">كتالوج · مبيعات</span></div>
+          <div class="cat-item"><div class="cic" style="background:linear-gradient(145deg,#3f5fb0,#6c8fe0)">🏫</div><h4>مدرسة خاصة</h4><p>نتائج الطلاب والأقساط وإشعارات الغياب</p><span class="chip">نتائج · أقساط</span></div>
+          <div class="cat-item"><div class="cic" style="background:linear-gradient(145deg,#1e8a7b,#48c9b0)">🦷</div><h4>عيادة أسنان</h4><p>حجز المواعيد وتذكيرات قبل الموعد بيوم</p><span class="chip">مواعيد · تذكيرات</span></div>
+          <div class="cat-item"><div class="cic" style="background:linear-gradient(145deg,#7a4fb0,#b07fe0)">🩺</div><h4>عيادة خاصة</h4><p>حجوزات منظمة وملفات الحالات</p><span class="chip">حجوزات · ملفات</span></div>
+          <div class="cat-item"><div class="cic" style="background:linear-gradient(145deg,#b08a1e,#f5b942)">📚</div><h4>أستاذ أو معلّم</h4><p>إرسال المحاضرات والتسجيلات وتنظيم الطلاب</p><span class="chip">محاضرات · تسجيلات</span></div>
+          <div class="cat-dots" id="catDots"></div>
         </div>
       </div>
     </div>
@@ -697,6 +708,23 @@
     scene.addEventListener("pointerleave", () => { phone.style.animation = ""; phone.style.transform = ""; });
   }
 
+  // ===== شاشة الهاتف في البطل: فئات النشاط تتبدل تلقائياً =====
+  (() => {
+    const items = [...document.querySelectorAll(".cat-item")];
+    const dots = $("catDots");
+    items.forEach((_, i) => { const d = document.createElement("i"); if (!i) d.className = "on"; dots.appendChild(d); });
+    const dotEls = [...dots.children];
+    let cur = 0;
+    if (reduce) return;
+    setInterval(() => {
+      items[cur].classList.remove("on");
+      dotEls[cur].classList.remove("on");
+      cur = (cur + 1) % items.length;
+      items[cur].classList.add("on");
+      dotEls[cur].classList.add("on");
+    }, 2200);
+  })();
+
   // ===== البكرة الأفقية (كمبيوتر) =====
   const reelSec = $("reel"), track = $("reelTrack"), cards = [...track.children];
   const reelNow = $("reelNow"), reelBar = $("reelBar");
@@ -842,7 +870,7 @@
   }
   function typingIndicator() {
     const t = document.createElement("div");
-    t.className = "typing"; t.style.opacity = "1"; t.style.animation = "none";
+    t.className = "typing";
     t.innerHTML = "<i></i><i></i><i></i>";
     demo.appendChild(t); demo.scrollTop = demo.scrollHeight;
     return t;
