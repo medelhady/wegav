@@ -1657,7 +1657,6 @@ async function handleCustomer(cfg, phoneNumberId, from, msg, session) {
     const store = await getStoreById(cfg, session.active_store_id);
     if (store && store.status === 'active') {
       return sendKeywordMenu(cfg, phoneNumberId, from, store.id);
-    }
   if (/^\d{3}$/.test(text)) {
     const store = await getStoreByCode(cfg, text);
     if (!store || store.status !== 'active') {
@@ -1670,10 +1669,6 @@ async function handleCustomer(cfg, phoneNumberId, from, msg, session) {
       return sendKeywordMenu(cfg, phoneNumberId, from, store.id);
     }
 
-    await setSession(cfg, from, { state: 'customer', active_store_id: store.id, access_code_id: null });
-    await upsertCustomer(cfg, store.id, from);
-    return sendWelcome(cfg, phoneNumberId, from, store);
-  }
     await setSession(cfg, from, { state: 'customer', active_store_id: store.id, access_code_id: null });
     await upsertCustomer(cfg, store.id, from);
     return sendWelcome(cfg, phoneNumberId, from, store);
