@@ -1658,17 +1658,22 @@ async function handleCustomer(cfg, phoneNumberId, from, msg, session) {
     if (store && store.status === 'active') {
       return sendKeywordMenu(cfg, phoneNumberId, from, store.id);
     }
-  }
-
   if (/^\d{3}$/.test(text)) {
-        const alreadyIn = !(await isNewCustomer(cfg, store.id, from));
-    if (alreadyIn && session.active_store_id === store.id) {
-      return sendKeywordMenu(cfg, phoneNumberId, from, store.id);
-    }
     const store = await getStoreByCode(cfg, text);
     if (!store || store.status !== 'active') {
       return sendText(cfg, phoneNumberId, from, MSG.codeInvalid);
     }
+
+    // إن كان الزبون مسجلاً في هذا المتجر ويعيد كتابة الكود، نرسل القائمة فقط
+    const alreadyIn = !(await isNewCustomer(cfg, store.id, from));
+    if (alreadyIn && session.active_store_id === store.id) {
+      return sendKeywordMenu(cfg, phoneNumberId, from, store.id);
+    }
+
+    await setSession(cfg, from, { state: 'customer', active_store_id: store.id, access_code_id: null });
+    await upsertCustomer(cfg, store.id, from);
+    return sendWelcome(cfg, phoneNumberId, from, store);
+  }
     await setSession(cfg, from, { state: 'customer', active_store_id: store.id, access_code_id: null });
     await upsertCustomer(cfg, store.id, from);
     return sendWelcome(cfg, phoneNumberId, from, store);
