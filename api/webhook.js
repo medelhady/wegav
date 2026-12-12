@@ -1055,6 +1055,13 @@ async function sendWelcome(cfg, phoneNumberId, to, store) {
     await sendKeywordMenu(cfg, phoneNumberId, to, store.id);
   }
 }
+
+  // بعد الترحيب مباشرة تُرسل القائمة المرقمة
+  const keywords = await listMenuKeywords(cfg, store.id);
+  if (keywords.length > 0) {
+    await sendKeywordMenu(cfg, phoneNumberId, to, store.id);
+  }
+}
     if (ids.length > 0) {
       const r = await fetch(
         `${cfg.url}/rest/v1/media_files?id=in.(${ids.join(',')})&select=id,kind,storage_path,original_name`,
