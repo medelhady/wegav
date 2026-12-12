@@ -1680,6 +1680,7 @@ async function handleCustomer(cfg, phoneNumberId, from, msg, session) {
     if (!ac || ac.revoked || new Date(ac.expires_at).getTime() <= Date.now()) {
       return sendText(cfg, phoneNumberId, from, MSG.accessInvalid);
     }
+    {
     const store = await getStoreById(cfg, ac.store_id);
     if (!store || store.status !== 'active' || store.private_enabled === false || !isEducationStore(store)) {
       return sendText(cfg, phoneNumberId, from, MSG.accessInvalid);
