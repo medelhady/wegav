@@ -1049,10 +1049,9 @@ async function sendWelcome(cfg, phoneNumberId, to, store) {
     }
   }
 
-  // توجيه الزبون للخطوة التالية: القائمة أو تعليمات الصفر
+  // بعد الترحيب مباشرة تُرسل القائمة المرقمة، بدون رسالة توجيه إضافية
   const keywords = await listMenuKeywords(cfg, store.id);
   if (keywords.length > 0) {
-    await sendText(cfg, phoneNumberId, to, '💬 اكتب *0* لعرض المحتوى، أو أرسل رقم الخيار مباشرة.');
     await sendKeywordMenu(cfg, phoneNumberId, to, store.id);
   }
 }
