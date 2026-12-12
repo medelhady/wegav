@@ -1031,8 +1031,32 @@ async function sendWelcome(cfg, phoneNumberId, to, store) {
     await sendText(cfg, phoneNumberId, to, MSG.customerStoreSet(store.name));
   } else {
     if (store.welcome_text) {
-      await sendRaw(cfg, phoneNumberId, to, store.welcome_text);
+      // يكتب التاجر {store} في ترحيبه، فيُستبدل باسم متجره تلقائياً
+      const text = String(store.welcome_text).replace(/\{store\}/g, store.name);
+      await sendRaw(cfg, phoneNumberId, to, text);
     }
+    if (ids.length > 0) {
+      const r = await fetch(
+        `${cfg.url}/rest/v1/media_files?id=in.(${ids.join(',')})&select=id,kind,storage_path,original_name`,
+        { headers: sbHeaders(cfg.key) }
+      );
+      const files = await r.json();
+      if (Array.isArray(files)) {
+        const byId = new Map(files.map(f => [f.id, f]));
+        for (const id of ids) {
+          const mf = byId.get(id);
+          if (mf) await sendMediaTo(cfg, phoneNumberId, to, mf.kind, mf.storage_path, null, mf.original_name);
+        }
+      }
+    }
+  }
+
+  // بعد الترحيب مباشرة تُرسل القائمة المرقمة
+  const keywords = await listMenuKeywords(cfg, store.id);
+  if (keywords.length > 0) {
+    await sendKeywordMenu(cfg, phoneNumberId, to, store.id);
+  }
+}
     if (ids.length > 0) {
       const r = await fetch(
         `${cfg.url}/rest/v1/media_files?id=in.(${ids.join(',')})&select=id,kind,storage_path,original_name`,
