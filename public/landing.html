@@ -315,6 +315,23 @@
     .reel-pin{position:relative;height:auto;padding:80px 0}
     .reel-track{flex-wrap:wrap;justify-content:center;transform:none!important;padding:0}
   }
+    /* ===== الجوال: بطاقات تتبدل داخل إطار هاتف ===== */
+  .phone-stack{display:none}
+  @media (max-width:760px){
+    .reel-stage{display:none}
+    .phone-stack{display:block;position:relative;z-index:1;height:360svh}
+    .ps-pin{position:sticky;top:0;height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+    .ps-frame{position:relative;width:min(300px,84vw);height:min(600px,74svh);border-radius:44px;padding:12px;background:linear-gradient(145deg,#4a5c5f,#0b1214 40%,#3a4a4c);box-shadow:inset 0 0 0 2px #5a6b6e,0 40px 80px -20px rgba(0,0,0,.7)}
+    .ps-screen{position:relative;width:100%;height:100%;border-radius:34px;overflow:hidden;background:#0b141a}
+    .ps-notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:90px;height:24px;background:#000;border-radius:20px;z-index:5}
+    .ps-card{position:absolute;inset:44px 14px 24px;border-radius:26px;padding:24px;color:#fff;display:flex;flex-direction:column;justify-content:center;opacity:0;transform:translateY(60%) scale(.92);will-change:transform,opacity}
+    .ps-card .ic{width:64px;height:64px;border-radius:20px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:34px}
+    .ps-card h3{font-size:24px;margin:18px 0 10px}
+    .ps-card p{font-size:15px;line-height:1.8;color:rgba(255,255,255,.92)}
+    .ps-dots{display:flex;gap:8px}
+    .ps-dots i{width:8px;height:8px;border-radius:50%;background:var(--line);transition:all .4s var(--ease)}
+    .ps-dots i.on{background:var(--gold);width:22px;border-radius:8px}
+  }
 </style>
 </head>
 <body>
