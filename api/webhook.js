@@ -1023,8 +1023,6 @@ async function sendText(cfg, phoneNumberId, to, body) {
   const bm = key ? BOT_MEDIA[key] : null;
   if (bm && await sendMediaTo(cfg, phoneNumberId, to, bm.kind, bm.path, body)) return;
   return sendRaw(cfg, phoneNumberId, to, body);
-}
-
 async function sendWelcome(cfg, phoneNumberId, to, store) {
   const ids = store.welcome_media_ids || [];
   if (ids.length === 0 && !store.welcome_text) {
@@ -1035,6 +1033,28 @@ async function sendWelcome(cfg, phoneNumberId, to, store) {
       const text = String(store.welcome_text).replace(/\{store\}/g, store.name);
       await sendRaw(cfg, phoneNumberId, to, text);
     }
+    if (ids.length > 0) {
+      const r = await fetch(
+        `${cfg.url}/rest/v1/media_files?id=in.(${ids.join(',')})&select=id,kind,storage_path,original_name`,
+        { headers: sbHeaders(cfg.key) }
+      );
+      const files = await r.json();
+      if (Array.isArray(files)) {
+        const byId = new Map(files.map(f => [f.id, f]));
+        for (const id of ids) {
+          const mf = byId.get(id);
+          if (mf) await sendMediaTo(cfg, phoneNumberId, to, mf.kind, mf.storage_path, null, mf.original_name);
+        }
+      }
+    }
+  }
+
+  // بعد الترحيب مباشرة تُرسل القائمة المرقمة
+  const keywords = await listMenuKeywords(cfg, store.id);
+  if (keywords.length > 0) {
+    await sendKeywordMenu(cfg, phoneNumberId, to, store.id);
+  }
+}
     if (ids.length > 0) {
       const r = await fetch(
         `${cfg.url}/rest/v1/media_files?id=in.(${ids.join(',')})&select=id,kind,storage_path,original_name`,
