@@ -1661,6 +1661,10 @@ async function handleCustomer(cfg, phoneNumberId, from, msg, session) {
   }
 
   if (/^\d{3}$/.test(text)) {
+        const alreadyIn = !(await isNewCustomer(cfg, store.id, from));
+    if (alreadyIn && session.active_store_id === store.id) {
+      return sendKeywordMenu(cfg, phoneNumberId, from, store.id);
+    }
     const store = await getStoreByCode(cfg, text);
     if (!store || store.status !== 'active') {
       return sendText(cfg, phoneNumberId, from, MSG.codeInvalid);
