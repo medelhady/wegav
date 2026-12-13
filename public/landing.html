@@ -122,18 +122,22 @@
   .fc1{top:12%;left:-30px}.fc2{bottom:14%;right:-30px;animation-delay:-2.5s}
   @keyframes floaty2{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
 
-  /* ===== شاشة الهاتف: حركة داخلية لفئات النشاط ===== */
+  /* ===== شاشة الهاتف: المحتوى كله يتحرك داخل الإطار ===== */
   .cat-screen{position:relative;flex:1;overflow:hidden;background:#0b141a;isolation:isolate}
-  .cat-screen::before{content:"";position:absolute;inset:-30%;z-index:-1;background:conic-gradient(from 0deg,rgba(245,185,66,0),rgba(245,185,66,.25),rgba(47,143,145,.3),rgba(245,185,66,0));animation:spin 14s linear infinite;filter:blur(30px);transition:background .8s}
-  .cat-item{position:absolute;inset:0;padding:70px 22px 40px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:#fff;opacity:0;transform:translateX(-60%) rotateY(35deg) scale(.7);filter:blur(10px);transform-origin:center;transition:opacity .8s var(--ease),transform .9s var(--ease),filter .8s var(--ease)}
-  .cat-item.on{opacity:1;transform:none;filter:none}
-  .cat-item.prev{opacity:0;transform:translateX(60%) rotateY(-35deg) scale(.7);filter:blur(10px)}
-  .cat-item .cic{width:110px;height:110px;border-radius:34px;display:grid;place-items:center;font-size:58px;box-shadow:0 20px 40px rgba(0,0,0,.35);animation:bob 3s ease-in-out infinite}
+  .cat-screen::before{content:"";position:absolute;inset:-30%;z-index:-1;background:conic-gradient(from 0deg,rgba(245,185,66,0),rgba(245,185,66,.25),rgba(47,143,145,.3),rgba(245,185,66,0));animation:spin 14s linear infinite;filter:blur(30px)}
+  .cat-item{position:absolute;inset:0;opacity:1;transform:none;filter:none}
+  .cat-item .cat-body{position:absolute;inset:0;padding:70px 22px 40px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:#fff;transition:transform 1s var(--ease),opacity .8s var(--ease),filter .8s var(--ease)}
+  .cat-item:not(.on) .cat-body{transform:translateX(-120%) rotate(-8deg) scale(.7);opacity:0;filter:blur(8px)}
+  .cat-item.prev .cat-body{transform:translateX(120%) rotate(8deg) scale(.7);opacity:0;filter:blur(8px)}
+  .cat-item.on .cat-body{transform:none;opacity:1;filter:none}
+  .cat-item .cic{width:110px;height:110px;border-radius:34px;display:grid;place-items:center;font-size:58px;box-shadow:0 20px 40px rgba(0,0,0,.35);position:relative;overflow:hidden;animation:bob 3s ease-in-out infinite,zoomIn 6s ease-in-out infinite}
+  .cat-item .cic::after{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.35) 50%,transparent 65%);animation:shine 2.8s linear infinite}
   @keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-8px) rotate(3deg)}}
-  .cat-item h4{font-family:"Noto Kufi Arabic";font-weight:900;font-size:24px;margin:20px 0 8px;transform:translateY(16px);opacity:0;transition:all .7s var(--ease) .15s}
-  .cat-item p{font-size:14px;line-height:1.7;color:rgba(255,255,255,.85);transform:translateY(16px);opacity:0;transition:all .7s var(--ease) .25s}
-  .cat-item .chip{margin-top:14px;background:rgba(255,255,255,.14);padding:6px 14px;border-radius:999px;font-size:12px;transform:scale(.6);opacity:0;transition:all .6s var(--ease) .35s}
-  .cat-item.on h4,.cat-item.on p,.cat-item.on .chip{transform:none;opacity:1}
+  @keyframes zoomIn{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+  @keyframes shine{from{transform:translateX(-60%)}to{transform:translateX(60%)}}
+  .cat-item h4{font-family:"Noto Kufi Arabic";font-weight:900;font-size:24px;margin:20px 0 8px}
+  .cat-item p{font-size:14px;line-height:1.7;color:rgba(255,255,255,.85)}
+  .cat-item .chip{margin-top:14px;background:rgba(255,255,255,.14);padding:6px 14px;border-radius:999px;font-size:12px}
   .cat-dots{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:6px;z-index:6}
   .cat-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.3);transition:all .4s var(--ease)}
   .cat-dots i.on{background:var(--gold);width:18px;border-radius:6px}
@@ -346,18 +350,6 @@
     .reel-track{flex-wrap:wrap;justify-content:center;transform:none!important;padding:0}
     .ps-card:first-child{opacity:1;transform:none;position:relative;inset:auto}
   }
-    /* ===== المحتوى كله يتحرك داخل شاشة الهاتف ===== */
-  .cat-screen .cat-item{padding:0}
-  .cat-item .cat-body{position:absolute;inset:0;padding:70px 22px 40px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;transition:transform 1s var(--ease),opacity .8s var(--ease),filter .8s var(--ease)}
-  .cat-item:not(.on) .cat-body{transform:translateX(-120%) rotate(-8deg) scale(.7);opacity:0;filter:blur(8px)}
-  .cat-item.prev .cat-body{transform:translateX(120%) rotate(8deg) scale(.7);opacity:0;filter:blur(8px)}
-  .cat-item.on .cat-body{transform:none;opacity:1;filter:none}
-  .cat-item{opacity:1;transform:none;filter:none;transition:none}
-  .cat-item .cic{animation:bob 3s ease-in-out infinite,zoomIn 6s ease-in-out infinite}
-  .cat-item .cic::after{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.35) 50%,transparent 65%);animation:shine 2.8s linear infinite}
-  @keyframes zoomIn{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
-  @keyframes shine{from{transform:translateX(-60%)}to{transform:translateX(60%)}}
-  .cat-item.on .cic{animation:bob 3s ease-in-out infinite,zoomIn 6s ease-in-out infinite}
 </style>
 </head>
 <body>
@@ -415,12 +407,12 @@
         <div class="notch"></div>
         <div class="wa-head"><div class="av">🏪</div><div><b>متجرك</b><br><small>متصل الآن</small></div></div>
         <div class="cat-screen" id="catScreen" aria-live="polite">
-          <div class="cat-item on"><div class="cic" style="background:linear-gradient(145deg,#c2532f,#e07a3a)">🍽️</div><h4>مطعم</h4><p>طلبات واتساب تلقائية وقائمة طعام بصور</p><span class="chip">طلبات · توصيل</span></div>
-          <div class="cat-item"><div class="cic" style="background:linear-gradient(145deg,#2f8f91,#4fb5a8)">🛍️</div><h4>محل</h4><p>كتالوج منتجات وردود فورية على الأسعار</p><span class="chip">كتالوج · مبيعات</span></div>
-          <div class="cat-item"><div class="cic" style="background:linear-gradient(145deg,#3f5fb0,#6c8fe0)">🏫</div><h4>مدرسة خاصة</h4><p>نتائج الطلاب والأقساط وإشعارات الغياب</p><span class="chip">نتائج · أقساط</span></div>
-          <div class="cat-item"><div class="cic" style="background:linear-gradient(145deg,#1e8a7b,#48c9b0)">🦷</div><h4>عيادة أسنان</h4><p>حجز المواعيد وتذكيرات قبل الموعد بيوم</p><span class="chip">مواعيد · تذكيرات</span></div>
-          <div class="cat-item"><div class="cic" style="background:linear-gradient(145deg,#7a4fb0,#b07fe0)">🩺</div><h4>عيادة خاصة</h4><p>حجوزات منظمة وملفات الحالات</p><span class="chip">حجوزات · ملفات</span></div>
-          <div class="cat-item"><div class="cic" style="background:linear-gradient(145deg,#b08a1e,#f5b942)">📚</div><h4>أستاذ أو معلّم</h4><p>إرسال المحاضرات والتسجيلات وتنظيم الطلاب</p><span class="chip">محاضرات · تسجيلات</span></div>
+          <div class="cat-item on"><div class="cat-body"><div class="cic" style="background:linear-gradient(145deg,#c2532f,#e07a3a)">🍽️</div><h4>مطعم</h4><p>طلبات واتساب تلقائية وقائمة طعام بصور</p><span class="chip">طلبات · توصيل</span></div></div>
+          <div class="cat-item"><div class="cat-body"><div class="cic" style="background:linear-gradient(145deg,#2f8f91,#4fb5a8)">🛍️</div><h4>محل</h4><p>كتالوج منتجات وردود فورية على الأسعار</p><span class="chip">كتالوج · مبيعات</span></div></div>
+          <div class="cat-item"><div class="cat-body"><div class="cic" style="background:linear-gradient(145deg,#3f5fb0,#6c8fe0)">🏫</div><h4>مدرسة خاصة</h4><p>نتائج الطلاب والأقساط وإشعارات الغياب</p><span class="chip">نتائج · أقساط</span></div></div>
+          <div class="cat-item"><div class="cat-body"><div class="cic" style="background:linear-gradient(145deg,#1e8a7b,#48c9b0)">🦷</div><h4>عيادة أسنان</h4><p>حجز المواعيد وتذكيرات قبل الموعد بيوم</p><span class="chip">مواعيد · تذكيرات</span></div></div>
+          <div class="cat-item"><div class="cat-body"><div class="cic" style="background:linear-gradient(145deg,#7a4fb0,#b07fe0)">🩺</div><h4>عيادة خاصة</h4><p>حجوزات منظمة وملفات الحالات</p><span class="chip">حجوزات · ملفات</span></div></div>
+          <div class="cat-item"><div class="cat-body"><div class="cic" style="background:linear-gradient(145deg,#b08a1e,#f5b942)">📚</div><h4>أستاذ أو معلّم</h4><p>إرسال المحاضرات والتسجيلات وتنظيم الطلاب</p><span class="chip">محاضرات · تسجيلات</span></div></div>
           <div class="cat-dots" id="catDots"></div>
           <div class="cat-progress" id="catProg"></div>
         </div>
@@ -726,7 +718,7 @@
     scene.addEventListener("pointerleave", () => { phone.style.animation = ""; phone.style.transform = ""; });
   }
 
-  // ===== شاشة الهاتف في البطل: حركة داخلية بين الفئات =====
+  // ===== شاشة الهاتف في البطل: المحتوى يتحرك داخل الإطار =====
   (() => {
     const items = [...document.querySelectorAll(".cat-item")];
     const dots = $("catDots");
