@@ -122,26 +122,32 @@
   .fc1{top:12%;left:-30px}.fc2{bottom:14%;right:-30px;animation-delay:-2.5s}
   @keyframes floaty2{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
 
-  /* ===== شاشة الهاتف: المحتوى كله يتحرك داخل الإطار ===== */
+  /* ===== شاشة الهاتف: حركة داخلية بالتناوب (CSS فقط) ===== */
   .cat-screen{position:relative;flex:1;overflow:hidden;background:#0b141a;isolation:isolate}
   .cat-screen::before{content:"";position:absolute;inset:-30%;z-index:-1;background:conic-gradient(from 0deg,rgba(245,185,66,0),rgba(245,185,66,.25),rgba(47,143,145,.3),rgba(245,185,66,0));animation:spin 14s linear infinite;filter:blur(30px)}
-  .cat-item{position:absolute;inset:0;opacity:1;transform:none;filter:none}
-  .cat-item .cat-body{position:absolute;inset:0;padding:70px 22px 40px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:#fff;transition:transform 1s var(--ease),opacity .8s var(--ease),filter .8s var(--ease)}
-  .cat-item:not(.on) .cat-body{transform:translateX(-120%) rotate(-8deg) scale(.7);opacity:0;filter:blur(8px)}
-  .cat-item.prev .cat-body{transform:translateX(120%) rotate(8deg) scale(.7);opacity:0;filter:blur(8px)}
-  .cat-item.on .cat-body{transform:none;opacity:1;filter:none}
+  .cat-item{position:absolute;inset:0;opacity:0;animation:catIn 15.6s infinite}
+  .cat-item:nth-child(1){animation-delay:0s}
+  .cat-item:nth-child(2){animation-delay:2.6s}
+  .cat-item:nth-child(3){animation-delay:5.2s}
+  .cat-item:nth-child(4){animation-delay:7.8s}
+  .cat-item:nth-child(5){animation-delay:10.4s}
+  .cat-item:nth-child(6){animation-delay:13s}
+  .cat-body{position:absolute;inset:0;padding:70px 22px 40px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:#fff}
   .cat-item .cic{width:110px;height:110px;border-radius:34px;display:grid;place-items:center;font-size:58px;box-shadow:0 20px 40px rgba(0,0,0,.35);position:relative;overflow:hidden;animation:bob 3s ease-in-out infinite,zoomIn 6s ease-in-out infinite}
   .cat-item .cic::after{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.35) 50%,transparent 65%);animation:shine 2.8s linear infinite}
-  @keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-8px) rotate(3deg)}}
-  @keyframes zoomIn{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
-  @keyframes shine{from{transform:translateX(-60%)}to{transform:translateX(60%)}}
   .cat-item h4{font-family:"Noto Kufi Arabic";font-weight:900;font-size:24px;margin:20px 0 8px}
   .cat-item p{font-size:14px;line-height:1.7;color:rgba(255,255,255,.85)}
   .cat-item .chip{margin-top:14px;background:rgba(255,255,255,.14);padding:6px 14px;border-radius:999px;font-size:12px}
-  .cat-dots{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:6px;z-index:6}
-  .cat-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.3);transition:all .4s var(--ease)}
-  .cat-dots i.on{background:var(--gold);width:18px;border-radius:6px}
-  .cat-progress{position:absolute;top:0;left:0;height:3px;width:0;background:var(--gold);z-index:7}
+  @keyframes catIn{
+    0%{opacity:0;transform:translateX(-120%) rotate(-8deg) scale(.7);filter:blur(8px)}
+    5%{opacity:1;transform:none;filter:none}
+    14%{opacity:1;transform:none;filter:none}
+    19%{opacity:0;transform:translateX(120%) rotate(8deg) scale(.7);filter:blur(8px)}
+    100%{opacity:0}
+  }
+  @keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-8px) rotate(3deg)}}
+  @keyframes zoomIn{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+  @keyframes shine{from{transform:translateX(-60%)}to{transform:translateX(60%)}}
 
   /* ===== الأقسام ===== */
   section.block{padding:100px 0;position:relative;z-index:1}
