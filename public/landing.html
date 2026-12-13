@@ -122,17 +122,22 @@
   .fc1{top:12%;left:-30px}.fc2{bottom:14%;right:-30px;animation-delay:-2.5s}
   @keyframes floaty2{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
 
-  /* شاشة الهاتف: فئات النشاط تتبدل تلقائياً */
-  .cat-screen{position:relative;flex:1;overflow:hidden;background:linear-gradient(160deg,#0b141a,#0e2a2c)}
-  .cat-item{position:absolute;inset:0;padding:70px 22px 26px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:#fff;opacity:0;transform:translateY(40px) scale(.92);transition:opacity .7s var(--ease),transform .7s var(--ease)}
-  .cat-item.on{opacity:1;transform:none}
-  .cat-item .cic{width:110px;height:110px;border-radius:34px;display:grid;place-items:center;font-size:58px;box-shadow:0 20px 40px rgba(0,0,0,.35)}
-  .cat-item h4{font-family:"Noto Kufi Arabic";font-weight:900;font-size:24px;margin:20px 0 8px}
-  .cat-item p{font-size:14px;line-height:1.7;color:rgba(255,255,255,.85)}
-  .cat-item .chip{margin-top:14px;background:rgba(255,255,255,.14);padding:6px 14px;border-radius:999px;font-size:12px}
+  /* ===== شاشة الهاتف: حركة داخلية لفئات النشاط ===== */
+  .cat-screen{position:relative;flex:1;overflow:hidden;background:#0b141a;isolation:isolate}
+  .cat-screen::before{content:"";position:absolute;inset:-30%;z-index:-1;background:conic-gradient(from 0deg,rgba(245,185,66,0),rgba(245,185,66,.25),rgba(47,143,145,.3),rgba(245,185,66,0));animation:spin 14s linear infinite;filter:blur(30px);transition:background .8s}
+  .cat-item{position:absolute;inset:0;padding:70px 22px 40px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:#fff;opacity:0;transform:translateX(-60%) rotateY(35deg) scale(.7);filter:blur(10px);transform-origin:center;transition:opacity .8s var(--ease),transform .9s var(--ease),filter .8s var(--ease)}
+  .cat-item.on{opacity:1;transform:none;filter:none}
+  .cat-item.prev{opacity:0;transform:translateX(60%) rotateY(-35deg) scale(.7);filter:blur(10px)}
+  .cat-item .cic{width:110px;height:110px;border-radius:34px;display:grid;place-items:center;font-size:58px;box-shadow:0 20px 40px rgba(0,0,0,.35);animation:bob 3s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-8px) rotate(3deg)}}
+  .cat-item h4{font-family:"Noto Kufi Arabic";font-weight:900;font-size:24px;margin:20px 0 8px;transform:translateY(16px);opacity:0;transition:all .7s var(--ease) .15s}
+  .cat-item p{font-size:14px;line-height:1.7;color:rgba(255,255,255,.85);transform:translateY(16px);opacity:0;transition:all .7s var(--ease) .25s}
+  .cat-item .chip{margin-top:14px;background:rgba(255,255,255,.14);padding:6px 14px;border-radius:999px;font-size:12px;transform:scale(.6);opacity:0;transition:all .6s var(--ease) .35s}
+  .cat-item.on h4,.cat-item.on p,.cat-item.on .chip{transform:none;opacity:1}
   .cat-dots{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:6px;z-index:6}
   .cat-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.3);transition:all .4s var(--ease)}
   .cat-dots i.on{background:var(--gold);width:18px;border-radius:6px}
+  .cat-progress{position:absolute;top:0;left:0;height:3px;width:0;background:var(--gold);z-index:7}
 
   /* ===== الأقسام ===== */
   section.block{padding:100px 0;position:relative;z-index:1}
@@ -405,6 +410,7 @@
           <div class="cat-item"><div class="cic" style="background:linear-gradient(145deg,#7a4fb0,#b07fe0)">🩺</div><h4>عيادة خاصة</h4><p>حجوزات منظمة وملفات الحالات</p><span class="chip">حجوزات · ملفات</span></div>
           <div class="cat-item"><div class="cic" style="background:linear-gradient(145deg,#b08a1e,#f5b942)">📚</div><h4>أستاذ أو معلّم</h4><p>إرسال المحاضرات والتسجيلات وتنظيم الطلاب</p><span class="chip">محاضرات · تسجيلات</span></div>
           <div class="cat-dots" id="catDots"></div>
+          <div class="cat-progress" id="catProg"></div>
         </div>
       </div>
     </div>
@@ -708,21 +714,37 @@
     scene.addEventListener("pointerleave", () => { phone.style.animation = ""; phone.style.transform = ""; });
   }
 
-  // ===== شاشة الهاتف في البطل: فئات النشاط تتبدل تلقائياً =====
+  // ===== شاشة الهاتف في البطل: حركة داخلية بين الفئات =====
   (() => {
     const items = [...document.querySelectorAll(".cat-item")];
     const dots = $("catDots");
+    const prog = $("catProg");
     items.forEach((_, i) => { const d = document.createElement("i"); if (!i) d.className = "on"; dots.appendChild(d); });
     const dotEls = [...dots.children];
-    let cur = 0;
-    if (reduce) return;
-    setInterval(() => {
-      items[cur].classList.remove("on");
-      dotEls[cur].classList.remove("on");
-      cur = (cur + 1) % items.length;
+    const DUR = 2600;
+    let cur = 0, start = performance.now();
+
+    const show = (next) => {
+      const prev = cur;
+      items[prev].classList.remove("on");
+      items[prev].classList.add("prev");
+      dotEls[prev].classList.remove("on");
+      setTimeout(() => items[prev].classList.remove("prev"), 900);
+      cur = next;
       items[cur].classList.add("on");
       dotEls[cur].classList.add("on");
-    }, 2200);
+      start = performance.now();
+    };
+
+    if (reduce) return;
+    (function tick(now) {
+      const k = Math.min(1, (now - start) / DUR);
+      prog.style.width = (k * 100) + "%";
+      if (k >= 1) show((cur + 1) % items.length);
+      requestAnimationFrame(tick);
+    })(performance.now());
+
+    $("catScreen").addEventListener("click", () => show((cur + 1) % items.length));
   })();
 
   // ===== البكرة الأفقية (كمبيوتر) =====
