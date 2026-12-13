@@ -355,6 +355,7 @@
     .reel-pin{position:relative;height:auto;padding:80px 0}
     .reel-track{flex-wrap:wrap;justify-content:center;transform:none!important;padding:0}
     .ps-card:first-child{opacity:1;transform:none;position:relative;inset:auto}
+    .cat-item:first-child{opacity:1}
   }
 </style>
 </head>
@@ -412,15 +413,13 @@
       <div class="screen">
         <div class="notch"></div>
         <div class="wa-head"><div class="av">🏪</div><div><b>متجرك</b><br><small>متصل الآن</small></div></div>
-        <div class="cat-screen" id="catScreen" aria-live="polite">
-          <div class="cat-item on"><div class="cat-body"><div class="cic" style="background:linear-gradient(145deg,#c2532f,#e07a3a)">🍽️</div><h4>مطعم</h4><p>طلبات واتساب تلقائية وقائمة طعام بصور</p><span class="chip">طلبات · توصيل</span></div></div>
+        <div class="cat-screen" aria-live="polite">
+          <div class="cat-item"><div class="cat-body"><div class="cic" style="background:linear-gradient(145deg,#c2532f,#e07a3a)">🍽️</div><h4>مطعم</h4><p>طلبات واتساب تلقائية وقائمة طعام بصور</p><span class="chip">طلبات · توصيل</span></div></div>
           <div class="cat-item"><div class="cat-body"><div class="cic" style="background:linear-gradient(145deg,#2f8f91,#4fb5a8)">🛍️</div><h4>محل</h4><p>كتالوج منتجات وردود فورية على الأسعار</p><span class="chip">كتالوج · مبيعات</span></div></div>
           <div class="cat-item"><div class="cat-body"><div class="cic" style="background:linear-gradient(145deg,#3f5fb0,#6c8fe0)">🏫</div><h4>مدرسة خاصة</h4><p>نتائج الطلاب والأقساط وإشعارات الغياب</p><span class="chip">نتائج · أقساط</span></div></div>
           <div class="cat-item"><div class="cat-body"><div class="cic" style="background:linear-gradient(145deg,#1e8a7b,#48c9b0)">🦷</div><h4>عيادة أسنان</h4><p>حجز المواعيد وتذكيرات قبل الموعد بيوم</p><span class="chip">مواعيد · تذكيرات</span></div></div>
           <div class="cat-item"><div class="cat-body"><div class="cic" style="background:linear-gradient(145deg,#7a4fb0,#b07fe0)">🩺</div><h4>عيادة خاصة</h4><p>حجوزات منظمة وملفات الحالات</p><span class="chip">حجوزات · ملفات</span></div></div>
           <div class="cat-item"><div class="cat-body"><div class="cic" style="background:linear-gradient(145deg,#b08a1e,#f5b942)">📚</div><h4>أستاذ أو معلّم</h4><p>إرسال المحاضرات والتسجيلات وتنظيم الطلاب</p><span class="chip">محاضرات · تسجيلات</span></div></div>
-          <div class="cat-dots" id="catDots"></div>
-          <div class="cat-progress" id="catProg"></div>
         </div>
       </div>
     </div>
@@ -723,39 +722,6 @@
     });
     scene.addEventListener("pointerleave", () => { phone.style.animation = ""; phone.style.transform = ""; });
   }
-
-  // ===== شاشة الهاتف في البطل: المحتوى يتحرك داخل الإطار =====
-  (() => {
-    const items = [...document.querySelectorAll(".cat-item")];
-    const dots = $("catDots");
-    const prog = $("catProg");
-    items.forEach((_, i) => { const d = document.createElement("i"); if (!i) d.className = "on"; dots.appendChild(d); });
-    const dotEls = [...dots.children];
-    const DUR = 2600;
-    let cur = 0, start = performance.now();
-
-    const show = (next) => {
-      const prev = cur;
-      items[prev].classList.remove("on");
-      items[prev].classList.add("prev");
-      dotEls[prev].classList.remove("on");
-      setTimeout(() => items[prev].classList.remove("prev"), 900);
-      cur = next;
-      items[cur].classList.add("on");
-      dotEls[cur].classList.add("on");
-      start = performance.now();
-    };
-
-    if (reduce) return;
-    (function tick(now) {
-      const k = Math.min(1, (now - start) / DUR);
-      prog.style.width = (k * 100) + "%";
-      if (k >= 1) show((cur + 1) % items.length);
-      requestAnimationFrame(tick);
-    })(performance.now());
-
-    $("catScreen").addEventListener("click", () => show((cur + 1) % items.length));
-  })();
 
   // ===== البكرة الأفقية (كمبيوتر) =====
   const reelSec = $("reel"), track = $("reelTrack"), cards = [...track.children];
