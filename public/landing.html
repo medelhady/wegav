@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>برمج لي | سكرتير ذكي ولوحة تحكم لمشروعك</title>
 <meta name="description" content="برمج لي: نبرمج لأصحاب المشاريع سكرتيراً ذكياً يرد على واتساب، ولوحة تحكم، وحجوزات، وتقارير، وموقع وتطبيق حسب الحاجة.">
@@ -35,7 +36,7 @@
   .wrap{width:min(1160px,92vw);margin:auto}
   .glass{background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.02));border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:28px;box-shadow:var(--shadow);position:relative}
   :focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:10px}
-  .js [data-reveal]{opacity:0;transform:translate3d(0,50px,0);filter:blur(8px);transition:opacity 1s var(--ease),transform 1s var(--ease),filter 1s var(--ease);transition-delay:calc(var(--i,0)*90ms)}
+  .js [data-reveal]{opacity:1;transform:none;filter:none;transition:opacity 1s var(--ease),transform 1s var(--ease),filter 1s var(--ease);transition-delay:calc(var(--i,0)*90ms)}
   .js [data-reveal].is-in{opacity:1;transform:none;filter:none}
 
   /* ===== خلفية ===== */
@@ -346,17 +347,6 @@
     .reel-stage{height:260svh}
     .card{width:72vw}
   }
-  @media (prefers-reduced-motion:reduce){
-    *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-    .js [data-reveal]{opacity:1!important;transform:none!important;filter:none!important}
-    .spark path,.logo .smile{stroke-dashoffset:0}
-    .steps-svg path{stroke-dashoffset:0}
-    .reel-stage{height:auto}
-    .reel-pin{position:relative;height:auto;padding:80px 0}
-    .reel-track{flex-wrap:wrap;justify-content:center;transform:none!important;padding:0}
-    .ps-card:first-child{opacity:1;transform:none;position:relative;inset:auto}
-    .cat-item:first-child{opacity:1}
-  }
 </style>
 </head>
 <body>
@@ -633,7 +623,7 @@
   document.getElementById("phoneFoot").textContent = WA;
   document.getElementById("yr").textContent = new Date().getFullYear();
 
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduce = false;
   const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
   const $ = id => document.getElementById(id);
 
@@ -664,7 +654,6 @@
     subs.forEach(fn => fn());
     requestAnimationFrame(loop);
   })();
-  // قسم مثبت: يقرأ تقدمه ويكتب أنماطه مباشرة، ويعمل فقط عندما يكون ظاهراً
   function drive(section, render) {
     let last = -1;
     return onFrame(() => {
@@ -677,7 +666,6 @@
       render(p);
     });
   }
-  // شريط التقدم العام
   const nav = $("nav");
   addEventListener("scroll", () => {
     const h = document.documentElement.scrollHeight - innerHeight;
@@ -688,7 +676,7 @@
   // ===== المؤشر المخصص والمغناطيس وتوهج الخلفية =====
   const cur = $("cur"), ring = $("ring"), spot = $("spot");
   let mx = innerWidth / 2, my = innerHeight / 2, rx = mx, ry = my;
-  if (fine && !reduce) document.body.classList.add("custom-cursor");
+  if (fine) document.body.classList.add("custom-cursor");
   addEventListener("pointermove", e => {
     mx = e.clientX; my = e.clientY;
     cur.style.left = mx + "px"; cur.style.top = my + "px";
@@ -704,7 +692,7 @@
     el.addEventListener("pointerenter", () => ring.classList.add("hover"));
     el.addEventListener("pointerleave", () => ring.classList.remove("hover"));
   });
-  if (fine && !reduce) document.querySelectorAll(".magnetic").forEach(btn => {
+  if (fine) document.querySelectorAll(".magnetic").forEach(btn => {
     btn.addEventListener("pointermove", e => {
       const r = btn.getBoundingClientRect();
       btn.style.transform = `translate(${(e.clientX-r.left-r.width/2)*.25}px,${(e.clientY-r.top-r.height/2)*.35}px)`;
@@ -714,7 +702,7 @@
 
   // ===== الهاتف يتفاعل مع الماوس =====
   const phone = $("phone"), scene = $("scene");
-  if (fine && !reduce) {
+  if (fine) {
     scene.addEventListener("pointermove", e => {
       const r = phone.getBoundingClientRect();
       phone.style.animation = "none";
@@ -726,7 +714,7 @@
   // ===== البكرة الأفقية (كمبيوتر) =====
   const reelSec = $("reel"), track = $("reelTrack"), cards = [...track.children];
   const reelNow = $("reelNow"), reelBar = $("reelBar");
-  if (!reduce) drive(reelSec, p => {
+  drive(reelSec, p => {
     const k = range(p, 0.02, 0.98);
     const vw = innerWidth;
     const travel = Math.max(0, track.scrollWidth - vw);
@@ -751,7 +739,7 @@
   psCards.forEach((_, i) => { const d = document.createElement("i"); if (!i) d.className = "on"; psDots.appendChild(d); });
   const psDotEls = [...psDots.children];
   let psCur = -1;
-  if (!reduce) drive(psSec, p => {
+  drive(psSec, p => {
     const n = psCards.length;
     const u = clamp(range(p, 0.04, 0.96)) * n;
     const idx = Math.min(n - 1, Math.floor(u));
@@ -792,7 +780,7 @@
   // ===== تبديل الكلمة المميزة في العنوان =====
   const words = ["لمشروعك", "لمتجرك", "لعيادتك", "لمدرستك"];
   let wi = 0;
-  if (!reduce) setInterval(() => {
+  setInterval(() => {
     wi = (wi + 1) % words.length;
     const el = $("hlWord");
     el.style.opacity = 0; el.style.transform = "translateY(10px)";
@@ -810,7 +798,6 @@
 
   // ===== عدّادات =====
   function animateCount(el, to, dur = 1800) {
-    if (reduce) { el.textContent = to.toLocaleString("ar"); return; }
     const start = performance.now();
     const tick = now => {
       const p = Math.min(1, (now - start) / dur);
@@ -820,7 +807,7 @@
     requestAnimationFrame(tick);
   }
   const bub = $("bubbles");
-  if (!reduce) for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 12; i++) {
     const b = document.createElement("i");
     b.style.left = Math.random()*100 + "%";
     b.style.animationDelay = -Math.random()*6 + "s";
@@ -832,7 +819,7 @@
     if (!e.isIntersecting) return;
     painObs.unobserve(e.target);
     animateCount(painEl, 758, 2400);
-    if (!reduce) setInterval(() => {
+    setInterval(() => {
       painEl.textContent = (758 + Math.floor(Math.random()*5)).toLocaleString("ar");
       painEl.classList.remove("shake"); void painEl.offsetWidth; painEl.classList.add("shake");
     }, 4000);
