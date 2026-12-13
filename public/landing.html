@@ -338,8 +338,11 @@
     .hero .cta-row,.trust{justify-content:center}
     .scene{min-height:520px}
     .solve{grid-template-columns:1fr}
-    .nav ul{display:none}
-    .steps{grid-template-columns:1fr}
+    .nav-in{flex-wrap:wrap;justify-content:center;gap:10px}
+    .nav ul{display:flex;order:3;width:100%;overflow-x:auto;scrollbar-width:none;gap:4px;padding:4px;justify-content:flex-start}
+    .nav ul::-webkit-scrollbar{display:none}
+    .nav ul a{white-space:nowrap;font-size:13px;padding:7px 11px}
+    .btn-wa-nav{font-size:13px;padding:8px 14px}    .steps{grid-template-columns:1fr}
     .steps-svg{display:none}
     .step .num{margin-top:0}
     .fc1,.fc2{display:none}
