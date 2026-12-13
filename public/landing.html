@@ -346,6 +346,18 @@
     .reel-track{flex-wrap:wrap;justify-content:center;transform:none!important;padding:0}
     .ps-card:first-child{opacity:1;transform:none;position:relative;inset:auto}
   }
+    /* ===== المحتوى كله يتحرك داخل شاشة الهاتف ===== */
+  .cat-screen .cat-item{padding:0}
+  .cat-item .cat-body{position:absolute;inset:0;padding:70px 22px 40px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;transition:transform 1s var(--ease),opacity .8s var(--ease),filter .8s var(--ease)}
+  .cat-item:not(.on) .cat-body{transform:translateX(-120%) rotate(-8deg) scale(.7);opacity:0;filter:blur(8px)}
+  .cat-item.prev .cat-body{transform:translateX(120%) rotate(8deg) scale(.7);opacity:0;filter:blur(8px)}
+  .cat-item.on .cat-body{transform:none;opacity:1;filter:none}
+  .cat-item{opacity:1;transform:none;filter:none;transition:none}
+  .cat-item .cic{animation:bob 3s ease-in-out infinite,zoomIn 6s ease-in-out infinite}
+  .cat-item .cic::after{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.35) 50%,transparent 65%);animation:shine 2.8s linear infinite}
+  @keyframes zoomIn{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+  @keyframes shine{from{transform:translateX(-60%)}to{transform:translateX(60%)}}
+  .cat-item.on .cic{animation:bob 3s ease-in-out infinite,zoomIn 6s ease-in-out infinite}
 </style>
 </head>
 <body>
